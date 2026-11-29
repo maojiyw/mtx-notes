@@ -239,7 +239,7 @@ function campaignLive(lo,peakIntra){
     if(P&&kp&&L&&L.idx!=null&&L.date>=P.date){
       const r=L.idx/P.price-1, lev=P.lev*(1+r)/(1+P.lev*r);
       if(lev>0&&isFinite(lev)){
-        kp.innerHTML=`<span>目前部位（推算）</span><b class="num">${lev.toFixed(2)}x</b><em>${md(P.date)} 以 ${P.lev} 倍進場，依 ${md(L.date)} 收盤推算</em>`;
+        kp.innerHTML=`<span>目前部位（推算）</span><b class="num">${lev.toFixed(2)}x</b><em>${md(P.date)} ${P.txt||`以 ${P.lev} 倍進場`}，依 ${md(L.date)} 收盤推算</em>`;
         const hp=$('#heroPos'); if(hp) hp.textContent=`${lev.toFixed(2)}x（推算）`;
       }
     }
