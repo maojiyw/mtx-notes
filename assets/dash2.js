@@ -134,6 +134,9 @@ function buildEvents(){
 const chip=(type,label)=>`<span class="v2-ev" style="--ec:${TYPES[type][1]}">${esc(label||TYPES[type][0])}</span>`;
 
 /* ---------- 小工具 ---------- */
+// 某欄最近一個有資料的列：試算表當天還沒填的欄位，退回之前最近一個有資料的交易日
+const lastRow=k=>{ const R=ST.d.rows; for(let i=R.length-1;i>=0;i--) if(R[i][k]!=null) return R[i]; return null; };
+const pendTxt=date=>`<span class="v2-stale">${md(date)} 尚未填入</span>`;   // 橘色＝尚未發生（網站規則）
 function spark(vals,{color='var(--acc)',w=120,h=30,zero=false,thr=null}={}){
   const v=vals.filter(x=>x!=null&&isFinite(x)); if(v.length<2) return '';
   let mn=Math.min(...v), mx=Math.max(...v); if(thr!=null){ mn=Math.min(mn,thr); mx=Math.max(mx,thr); } if(zero){ mn=Math.min(mn,0); mx=Math.max(mx,0); } if(mx===mn) mx=mn+1;
@@ -203,14 +206,23 @@ function vOverview(){
   const mr=ST.M&&ST.M.ratio.length?ST.M.ratio:null, mL=mr&&mr[mr.length-1], mP=mr&&mr[mr.length-2];
   const span=hi.value-lo.value, posPct=Math.max(0,Math.min(100,(L.idx-lo.value)/span*100));
   const chg=(v,txt)=>v==null?'—':`<span class="num ${cls(v)}">${txt}</span>`;   // 漲跌數字照網站規則紅漲綠跌，比灰字好讀
+  // 當天試算表還沒填的欄位：顯示最近一個有資料的日子，標題加上那天的日期，小字用橘色寫「MM/DD 尚未填入」
+  const at=k=>{ const r=lastRow(k); return {r:r||{}, stale:r&&r.date!==L.date}; };
+  const ttl=(t,o)=>o.stale?`${t}（${md(o.r.date)}）`:t;
+  const sub=(o,txt)=>o.stale?`${pendTxt(L.date)}・${txt}`:txt;
+  const B=at('bp'), F=at('fiRel'), P=at('fiSpot'), X=at('mxLong'), redB=B.r.bp!=null&&thr&&B.r.bp>=thr;
+  // 較前日：和那一列之前最近一個有資料的交易日比（試算表沒有現成的增減欄時自己算）
+  const prevOf=(k,row)=>{ for(let j=R.indexOf(row)-1;j>=0;j--) if(R[j][k]!=null) return R[j][k]; return null; };
+  const dlt=(k,o,f)=>{ const a=o.r[k], b=prevOf(k,o.r); return a==null||b==null?'—':chg(a-b,sign(a-b)+f(a-b)); };
+  const mStale=mL&&mL[0]<L.date;
   const kpis=[
     card('#/chips/idx',`加權指數（${md(L.date)}）`,fmt(L.idx),chg(L.chg,`${sign(L.chg)}${fmt(L.chg)}（${L.pct==null?'—':sign(L.pct)+L.pct.toFixed(2)+'%'}）`),spark(last60('idx')),cls(L.chg)),
     card('#/reviews','目前部位（推算）',pos?pos.lev.toFixed(2)+'x':(D.reviews[0].position||'—'),pos?`${md(pos.P.date)} ${pos.P.txt||`以 ${pos.P.lev} 倍進場`}`:'依最新一篇復盤'),
-    card('#/chips/bp','外資 BP 金額',yi(L.bp),`BP紅燈門檻 ${yi(thr)}`,spark(last60('bp'),{color:'var(--purple)',thr}),red?'purple':''),
-    card('#/chips/fiRel','外資期貨（相對結算）',`${n0(L.fiRel)} <small>口</small>`,`較前日 ${chg(L.fiDelta,sign(L.fiDelta)+fmt(L.fiDelta,0))}`,spark(last60('fiRel'),{zero:true}),cls(L.fiRel)),
-    card('#/chips/fiSpot','外資現貨',`${L.fiSpot==null?'—':sign(L.fiSpot)+fmt(L.fiSpot)} <small>億</small>`,'買賣超',spark(last60('fiSpot'),{zero:true}),cls(L.fiSpot)),
-    card('#/chips/mxLong','微台多單',`${n0(L.mxLong)} <small>口</small>`,`空單 ${n0(L.mxShort)}・多單百分位 ${L.rtLongPct==null?'—':L.rtLongPct.toFixed(0)+'%'}`,spark(last60('mxLong'))),
-    card('#/chips/m_ratio','融資維持率',mL?mL[1].toFixed(2)+'%':'—',mL?`${md(mL[0])}・較前日 ${mP?chg(mL[1]-mP[1],sign(mL[1]-mP[1])+(mL[1]-mP[1]).toFixed(2)):'—'}`:'讀取信用交易中…',mr?spark(mr.slice(-60).map(r=>r[1]),{}):''),
+    card('#/chips/bp',ttl('外資 BP 金額',B),yi(B.r.bp),sub(B,`較前日 ${dlt('bp',B,v=>(v/1e5).toFixed(1)+' 億')}・BP紅燈門檻 ${yi(thr)}`),spark(last60('bp'),{color:'var(--purple)',thr}),redB?'purple':''),
+    card('#/chips/fiRel',ttl('外資期貨（相對結算）',F),`${n0(F.r.fiRel)} <small>口</small>`,sub(F,`較前日 ${chg(F.r.fiDelta,sign(F.r.fiDelta)+fmt(F.r.fiDelta,0))}`),spark(last60('fiRel'),{zero:true}),cls(F.r.fiRel)),
+    card('#/chips/fiSpot',ttl('外資現貨',P),`${P.r.fiSpot==null?'—':sign(P.r.fiSpot)+fmt(P.r.fiSpot)} <small>億</small>`,sub(P,'買賣超'),spark(last60('fiSpot'),{zero:true}),cls(P.r.fiSpot)),
+    card('#/chips/mxLong',ttl('微台多單',X),`${n0(X.r.mxLong)} <small>口</small>`,sub(X,`較前日 ${dlt('mxLong',X,v=>fmt(v,0))}・空單 ${n0(X.r.mxShort)}・百分位 ${X.r.rtLongPct==null?'—':X.r.rtLongPct.toFixed(0)+'%'}`),spark(last60('mxLong'))),
+    card('#/chips/m_ratio',mStale?`融資維持率（${md(mL[0])}）`:'融資維持率',mL?mL[1].toFixed(2)+'%':'—',mL?`${mStale?pendTxt(L.date)+'・':''}較前日 ${mP?chg(mL[1]-mP[1],sign(mL[1]-mP[1])+(mL[1]-mP[1]).toFixed(2)):'—'}`:'讀不到信用交易試算表',mr?spark(mr.slice(-60).map(r=>r[1]),{}):''),
     `<a class="v2-kpi" href="#/chips/idx"><span>波段位置</span><b class="num ${cls(L.idx-hi.value)}">${((L.idx/hi.value-1)*100).toFixed(1)}%</b><em>距前高 ${fmt(hi.value,0)}（${md(hi.date)}）</em>
       <div class="v2-cap"><i style="width:${posPct.toFixed(0)}%"></i></div><em class="v2-cap-l"><span>低點 ${fmt(lo.value,0)}</span><span>前高</span></em></a>`
   ].join('');
@@ -220,7 +232,7 @@ function vOverview(){
   const POSK=['bp','sp','bc','sc','bpRel','bcRel','fiRel','mxLong','mxShort','vol','m_ratio'];
   const posRows=POSK.map(k=>{ const I=indOf(k), st=stats(I); if(!st) return '';
     const w=Math.max(2,100-st.top);
-    return `<a class="v2-pos" href="#/chips/${k}"><span>${I.n}</span><div class="v2-bar"><i style="width:${w.toFixed(0)}%;${st.top<=10?`background:var(--up)`:''}"></i></div><b class="num">${topTxt(st.top)}</b></a>`; }).join('');
+    return `<a class="v2-pos" href="#/chips/${k}"><span>${I.n}${st.L.t<L.date?` <small class="v2-stale" title="${md(L.date)} 尚未填入，顯示 ${md(st.L.t)} 的位置">${md(st.L.t)}</small>`:''}</span><div class="v2-bar"><i style="width:${w.toFixed(0)}%;${st.top<=10?`background:var(--up)`:''}"></i></div><b class="num">${topTxt(st.top)}</b></a>`; }).join('');
   const ev=buildEvents().slice(0,14);
   $('#view').innerHTML=head('總覽',`資料更新至 ${ymd(L.date)}（${weekday(L.date)}）・每日籌碼試算表即時讀取`,
       `<span class="v2-badge">${D.reviews[0].position}</span><a class="v2-btn" href="${U.reviewUrl(D.reviews[0])}">最新復盤：${esc(D.reviews[0].title)} →</a>`)+`
@@ -230,6 +242,55 @@ function vOverview(){
       <div class="v2-card"><div class="v2-ch"><b>今天在歷史的位置</b><a href="#/chips">籌碼 →</a></div><div class="v2-cb">${posRows}<p class="v2-note">前 3%＝2012 年以來只有 3% 的日子比今天高；紅色＝前 10% 以內</p></div></div>
       <div class="v2-card"><div class="v2-ch"><b>最近事件</b><a href="#/log">看全部 →</a></div><div class="v2-cb v2-feed">${ev.map(e=>`<a class="ev-${e.type}" href="#/log/${e.t}"><span class="num">${md(e.t)}</span>${chip(e.type,e.type==='review'||e.type==='note'?e.label:null)}<b>${e.type==='on'||e.type==='off'?e.label:''}</b><em>${esc(e.txt)}</em></a>`).join('')}</div></div>
     </section>`;
+  // 總覽上的項目（8 張卡片、今日燈號、今天在歷史的位置、最近事件）：點一下開懸浮視窗（只顯示該頁右邊的詳細）
+  // 區塊標題旁的「訊號 →」「籌碼 →」「看全部 →」仍直接換頁；按住 Ctrl／⌘／Shift 或中鍵仍照連結開啟
+  $$('.v2-kpis .v2-kpi, .v2-cols .v2-li, .v2-cols .v2-pos, .v2-cols .v2-feed a').forEach(a=>a.addEventListener('click',e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0) return;
+    e.preventDefault(); openPop(a.getAttribute('href'),a);
+  }));
+}
+
+/* =====================================================================
+   懸浮視窗：在總覽直接看某個分類右邊的詳細（籌碼、訊號、事件紀錄的快照、復盤），上方提供「開啟頁面」
+   詳細內容用各分類同一個 detail 函式畫（畫進 id="det" 的容器），不另外寫一套
+   視窗裡的內部連結（前一天／後一天、當天亮著的燈號、復盤的籌碼快照…）直接在同一個視窗換內容
+   ===================================================================== */
+const POP={chips:detailChip, reviews:detailReview, signals:detailSignal, log:detailLog};
+let popFrom=null;
+const popLabel=(a,id)=>a==='chips'?(indOf(id)||{}).n:a==='reviews'?((D.reviews.find(r=>r.id===id)||D.reviews[0]).title):a==='signals'?sigName(id):`${ymd(id)} 的籌碼快照`;
+function openPop(href,from){
+  const [a,...rest]=href.replace(/^#\/?/,'').split('/'), fn=POP[a]; if(!fn){ location.hash=href; return; }
+  const id=decodeURIComponent(rest.join('/'))||MD[a].first(), area=AREAS.find(x=>x[0]===a), label=popLabel(a,id)||'';
+  let p=$('#pop');
+  if(p) killCharts();   // 已經開著：只換內容，不重播開啟動畫
+  else {
+    popFrom=from||null;
+    p=document.createElement('div'); p.className='v2-pop'; p.id='pop';
+    p.innerHTML=`<div class="v2-pop-box" role="dialog" aria-modal="true">
+        <div class="v2-pop-h"><span class="v2-crumb"></span><a class="v2-btn go"></a>
+          <button type="button" class="v2-x" aria-label="關閉（Esc）" title="關閉（Esc）">×</button></div>
+        <div class="v2-pop-b" id="det"></div></div>`;
+    document.body.appendChild(p);
+    p.addEventListener('click',e=>{
+      if(e.target===p){ closePop(); return; }
+      const l=e.target.closest('a[href^="#/"]');   // 視窗裡的內部連結：在同一個視窗換內容（「開啟頁面」按鈕照常換頁）
+      if(!l||l.classList.contains('go')||e.ctrlKey||e.metaKey||e.shiftKey) return;
+      const h=l.getAttribute('href'); if(POP[h.replace(/^#\/?/,'').split('/')[0]]){ e.preventDefault(); openPop(h); }
+    });
+    $('.v2-x',p).onclick=()=>closePop();
+    setTimeout(()=>$('.v2-x',p).focus());
+  }
+  ST.pop={a,id};
+  $('.v2-pop-box',p).setAttribute('aria-label',`${area[1]}：${label}`);
+  $('.v2-crumb',p).innerHTML=`${area[1]}<i>›</i>${esc(label)}`;
+  const go=$('.go',p); go.href='#/'+a+'/'+encodeURIComponent(id); go.textContent=`開啟「${area[1]}」頁 →`;
+  $('.v2-pop-b',p).scrollTop=0;
+  fn(id);
+}
+function closePop(){
+  const p=$('#pop'); if(!p) return;
+  killCharts(); p.remove(); ST.pop=null;
+  if(popFrom&&document.contains(popFrom)) popFrom.focus(); popFrom=null;
 }
 
 /* =====================================================================
@@ -241,7 +302,7 @@ function listChips(){
   return `<div class="v2-lh"><input class="v2-filter" id="chipQ" placeholder="篩選指標…（例如 BP、微台）" value="${esc(ST.chipQ||'')}"><kbd>/</kbd></div><div class="v2-list" id="list">`+
     groups.map(g=>{ const items=IND.filter(I=>I.g===g&&(!q||(I.n+I.g+I.k).toLowerCase().includes(q))); if(!items.length) return '';
       return `<div class="v2-lg">${g}<span>${items.length}</span></div>`+items.map(I=>{ const s=series(I), L=s[s.length-1], P=s[s.length-2], dlt=L&&P?L.v-P.v:null;
-        return `<a class="v2-item" href="#/chips/${I.k}" data-k="${I.k}"><span class="v2-in"><b>${I.n}</b><em class="num">${L?fv(I,L.v)+(I.u?' '+I.u:''):(I.from?'讀取中…':'—')}${dlt==null?'':` <span class="${cls(dlt)}">${sign(dlt)}${fmt(dlt,I.dp??0)}</span>`}</em></span>${spark(s.slice(-60).map(x=>x.v),{w:70,h:24,zero:!!I.sg})}</a>`; }).join(''); }).join('')+`</div>`;
+        return `<a class="v2-item" href="#/chips/${I.k}" data-k="${I.k}"><span class="v2-in"><b>${I.n}</b><em class="num">${L?fv(I,L.v)+(I.u?' '+I.u:''):(I.from?'讀取中…':'—')}${dlt==null?'':` <span class="${cls(dlt)}">${sign(dlt)}${fmt(dlt,I.dp??0)}</span>`}${L&&L.t<ST.L.date?` <span class="v2-stale" title="${md(ST.L.date)} 尚未填入，顯示 ${md(L.t)}">${md(L.t)}</span>`:''}</em></span>${spark(s.slice(-60).map(x=>x.v),{w:70,h:24,zero:!!I.sg})}</a>`; }).join(''); }).join('')+`</div>`;
 }
 function detailChip(k){
   const I=indOf(k)||indOf('bp'), st=stats(I), el=$('#det');
@@ -250,7 +311,7 @@ function detailChip(k){
   const chg=n=>{ const b=st.back[n]; if(!b) return '—'; const d=L.v-b.v; return `<span class="${cls(d)}">${sign(d)}${fmt(d,I.dp??0)}</span>`; };
   el.innerHTML=`<div class="v2-dh"><div><span class="v2-badge">${I.g}</span><h2>${I.n}</h2></div><div class="v2-head-r">${seg('range',RSEG,prefs.range)}</div></div>
     <div class="v2-dsum">
-      <div class="v2-big"><span>${ymd(L.t)}</span><b class="num ${I.sg?cls(L.v):''}">${fv(I,L.v)}${unit(I)}</b><em>較前日 ${dlt==null?'—':`<span class="${cls(dlt)}">${sign(dlt)}${fmt(dlt,I.dp??0)}</span>`}</em></div>
+      <div class="v2-big"><span>${ymd(L.t)}${L.t<ST.L.date?`・${pendTxt(ST.L.date)}`:''}</span><b class="num ${I.sg?cls(L.v):''}">${fv(I,L.v)}${unit(I)}</b><em>較前日 ${dlt==null?'—':`<span class="${cls(dlt)}">${sign(dlt)}${fmt(dlt,I.dp??0)}</span>`}</em></div>
       <div class="v2-big"><span>歷史位置（${ymd(st.from).slice(0,4)} 起 ${fmt(st.n,0)} 筆）</span><b class="num">${topTxt(st.top)}</b><div class="v2-bar"><i style="width:${Math.max(2,100-st.top).toFixed(0)}%"></i></div></div>
       <dl class="v2-stats">
         <dt>近 7 天</dt><dd class="num">${chg(7)}</dd><dt>近 30 天</dt><dd class="num">${chg(30)}</dd><dt>近 90 天</dt><dd class="num">${chg(90)}</dd>
@@ -303,7 +364,7 @@ function detailSignal(id){
   const apply=stackCharts($('#cs'),[{label:`加權指數・${hiK?'▼':'▲'}＝訊號首日`,type:'area',data:idxData(),dp:0,
     markers:mk.map(t=>({time:t,position:hiK?'aboveBar':'belowBar',color:sigColor(id),shape:hiK?'arrowDown':'arrowUp'}))}]);
   bindRange(el,apply);
-  if(!ST.bt) setTimeout(()=>{ runBT(); if(ST.area==='signals'){ $('#lp').innerHTML=listSignals(); markList(id); detailSignal(id); } },30);
+  if(!ST.bt) setTimeout(()=>{ runBT(); if(ST.pop) { if(ST.pop.a==='signals'&&ST.pop.id===id) detailSignal(id); } else if(ST.area==='signals'){ $('#lp').innerHTML=listSignals(); markList(id); detailSignal(id); } },30);
 }
 function runBT(){ if(!ST.bt){ try{ ST.bt=BT.run(ST.d,null,ST.M); }catch(e){ ST.bt={signals:[]}; } } return ST.bt; }
 
@@ -341,7 +402,8 @@ function detailLog(date){
   const on=Object.entries(ST.lights.out).filter(([,s])=>s.lit.includes(i)).map(([id])=>id);
   const evs=buildEvents().filter(e=>e.t===d);
   const rv=D.reviews.find(x=>x.date===d);
-  const row=(t,a,b,{dp=0,sc=1,u='',sg=false}={})=>`<tr><td>${t}</td><td class="r num ${sg?cls(a):''}">${a==null?'—':(sg&&a>0?'+':'')+fmt(a*sc,dp)}${u?` <small>${u}</small>`:''}</td><td class="r num">${a==null||b==null?'':`<span class="${cls(a-b)}">${sign(a-b)}${fmt((a-b)*sc,dp)}</span>`}</td></tr>`;
+  // 最新一天還沒填的欄位寫「尚未填入」（橘色）；更早的日子沒資料仍寫 —
+  const row=(t,a,b,{dp=0,sc=1,u='',sg=false}={})=>`<tr><td>${t}</td><td class="r num ${sg?cls(a):''}">${a==null?(d===ST.L.date?'<span class="v2-stale">尚未填入</span>':'—'):(sg&&a>0?'+':'')+fmt(a*sc,dp)}${u&&a!=null?` <small>${u}</small>`:''}</td><td class="r num">${a==null||b==null?'':`<span class="${cls(a-b)}">${sign(a-b)}${fmt((a-b)*sc,dp)}</span>`}</td></tr>`;
   el.innerHTML=`<div class="v2-dh"><div><span class="v2-badge">籌碼快照${d!==date?`・${ymd(date)} 沒有開盤，顯示前一個交易日`:''}</span><h2>${ymd(d)}（${weekday(d)}）</h2></div>
       <div class="v2-head-r"><a class="v2-btn" href="#/log/${(mk.rows[i-1]||r).date}" title="前一個交易日">‹ 前一天</a><a class="v2-btn" href="#/log/${(mk.rows[i+1]||r).date}" title="下一個交易日">後一天 ›</a></div></div>
     <div class="v2-dsum">
@@ -438,7 +500,7 @@ function bindList(area){
 function render(){
   const h=location.hash.replace(/^#\/?/,''), [a0,...rest]=h.split('/');
   const area=AREAS.some(x=>x[0]===a0)?a0:'overview', id=decodeURIComponent(rest.join('/'))||null;
-  killCharts(); markNav(area);
+  closePop(); killCharts(); markNav(area);   // 換頁時先關掉懸浮視窗
   document.title=`${AREAS.find(x=>x[0]===area)[1]}｜儀表板v2｜MTX 復盤筆記`;
   const V=MD[area];
   if(!V){ ST.area=area; if(area==='overview') vOverview(); else vSettings(); $('#view').scrollTop=0; return; }
@@ -501,6 +563,15 @@ function closePal(){ const p=$('#pal'); p.hidden=true; p.innerHTML=''; }
 document.addEventListener('keydown',e=>{
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); $('#pal').hidden?openPal():closePal(); return; }
+  // 懸浮視窗開著時：Esc 關閉；籌碼快照可用 ←／→ 換交易日；其他快速鍵不作用
+  if($('#pop')){
+    if(e.key==='Escape'){ e.preventDefault(); closePop(); }
+    else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&ST.pop&&ST.pop.a==='log'){
+      const mk=ST.lights.mk; let i=mk.idxOf.get(ST.pop.id); if(i==null) i=mk.lastOnOrBefore(dayNumOf(ST.pop.id));
+      const r=mk.rows[i+(e.key==='ArrowRight'?1:-1)]; if(r){ e.preventDefault(); openPop('#/log/'+r.date); }
+    }
+    return;
+  }
   if(!$('#pal').hidden||!ST.d) return;
   if(typing){ if(e.key==='Escape') e.target.blur(); return; }
   if(e.ctrlKey||e.metaKey||e.altKey) return;
