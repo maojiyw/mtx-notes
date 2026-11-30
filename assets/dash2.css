@@ -141,6 +141,10 @@ html[data-theme="paper"] .v2-cap{background:transparent;border:1px solid var(--l
 .v2-li.on{background:color-mix(in srgb,var(--sc) 13%,transparent);border-color:color-mix(in srgb,var(--sc) 55%,transparent)}
 .v2-li.on .v2-dot{background:var(--sc)}
 .v2-li.on span{color:var(--text);font-weight:600}
+/* 沒亮燈：名稱改成一般字重的灰白、空心圓點變淡，亮燈的才是粗體白字＋色塊（滑鼠移上去名稱變白） */
+.v2-li:not(.on) b{color:var(--ink2);font-weight:400}
+.v2-li:not(.on) .v2-dot{opacity:.55}
+.v2-li:not(.on):hover b{color:var(--text)}
 .v2-pos{display:grid;grid-template-columns:118px 1fr 56px;align-items:center;gap:10px;padding:4px 2px;font-size:12.5px}
 .v2-pos:hover span{color:var(--acc)}
 .v2-pos span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -318,3 +322,61 @@ html[data-theme="paper"] .v2-pal-box{box-shadow:6px 6px 0 #111}
 .v2-feed a.ev-off b,.v2-feed a.ev-off em,.v2-evs .ev-off b,.v2-evs .ev-off span{color:var(--muted)}
 .v2-logt tr.ev-off td:nth-child(3),.v2-logt tr.ev-off .v2-txt{color:var(--muted)}
 .v2-logt tr.ev-on td:nth-child(3){color:var(--text);font-weight:600}
+
+/* ---------- 亮燈特效（2026-11-30）：圓點往外擴散的漣漪（兩圈交錯）＋整列緩慢散開的光暈，顏色＝燈號顏色 ----------
+   只用 transform／opacity／box-shadow，不影響版面；系統設定「減少動態效果」時關閉 */
+.v2-li.on .v2-dot,.v2-item.lit .v2-dot{position:relative}
+.v2-li.on .v2-dot::before,.v2-li.on .v2-dot::after,
+.v2-item.lit .v2-dot::before,.v2-item.lit .v2-dot::after{content:'';position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--sc);opacity:0;animation:v2-ripple 2.8s cubic-bezier(.2,.7,.2,1) infinite;pointer-events:none}
+.v2-li.on .v2-dot::after,.v2-item.lit .v2-dot::after{animation-delay:1.4s}
+@keyframes v2-ripple{0%{transform:scale(1);opacity:.75}100%{transform:scale(3.4);opacity:0}}
+.v2-li.on{animation:v2-halo 2.8s ease-out infinite}
+@keyframes v2-halo{
+  0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--sc) 38%,transparent)}
+  70%{box-shadow:0 0 0 7px color-mix(in srgb,var(--sc) 0%,transparent)}
+  100%{box-shadow:0 0 0 7px transparent}
+}
+@media (prefers-reduced-motion:reduce){
+  .v2-li.on{animation:none}
+  .v2-li.on .v2-dot::before,.v2-li.on .v2-dot::after,.v2-item.lit .v2-dot::before,.v2-item.lit .v2-dot::after{animation:none;opacity:0}
+}
+/* 試算表當天還沒填的欄位：橘色（網站規則：橘色＝尚未發生／警示） */
+.v2 .v2-stale{color:var(--amber);font-style:normal;font-weight:500}
+.v2 small.v2-stale{font-size:.85em}
+/* KPI 卡片的小字放不下時換行（最多兩行），不截斷較前日等數字 */
+.v2-kpi > em:not(.v2-cap-l){white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+/* ---------- 懸浮視窗（總覽的 KPI 卡片點開）：只顯示該分類右邊的詳細，上方「開啟頁面」照 Keyspace 的主要按鈕（重點色實心） ---------- */
+.v2-kpi{cursor:pointer}
+.v2-pop{position:fixed;inset:0;z-index:40;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:4vh 3vw;animation:v2-fade .15s ease-out}
+.v2-pop-box{width:min(1000px,94vw);max-height:90vh;display:flex;flex-direction:column;background:var(--card);border:var(--bw) solid var(--line2);border-radius:var(--r);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 24px 64px rgba(0,0,0,.5);animation:v2-rise .2s cubic-bezier(.2,.7,.2,1)}
+html[data-theme="light"] .v2-pop-box{box-shadow:0 24px 64px rgba(26,32,36,.18)}
+html[data-theme="paper"] .v2-pop-box{box-shadow:6px 6px 0 #111}
+.v2-pop-h{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 18px;border-bottom:var(--bw) solid var(--line);flex:none}
+.v2-crumb{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v2-crumb i{font-style:normal;margin:0 6px;color:var(--dim)}
+.v2-pop-h .go{margin-left:auto;background:var(--acc);color:var(--on-acc);border-color:var(--acc);font-weight:600}
+.v2-pop-h .go:hover{background:var(--acc-h);border-color:var(--acc-h);color:var(--on-acc)}
+.v2-x{font:inherit;font-size:18px;line-height:1;width:30px;height:30px;border-radius:var(--rc);border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;flex:none}
+.v2-x:hover{background:var(--hover);color:var(--text)}
+.v2-x:focus-visible,.v2-pop-h .go:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.v2-pop-b{overflow:auto;padding:14px 18px 18px;min-height:0}
+.v2-pop-b .v2-cs{height:380px}
+@keyframes v2-fade{from{opacity:0}to{opacity:1}}
+@keyframes v2-rise{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){ .v2-pop,.v2-pop-box{animation:none} }
+
+/* ---------- 訊號頁的燈號清單：同總覽的今日燈號（2026-11-30）——亮燈的整個框發亮＋光暈，沒亮的變淡 ----------
+   研發處的訊號沒有「今天亮不亮」的判斷，一律用沒亮的樣式；目前選中的：沒亮的名稱變白，亮燈的底色與框線再加深 */
+.v2-md-signals .v2-item:not(.lit) b{color:var(--ink2);font-weight:400}
+.v2-md-signals .v2-item:not(.lit) .v2-dot{opacity:.55}
+.v2-md-signals .v2-item:not(.lit):hover b,.v2-md-signals .v2-item.on:not(.lit) b{color:var(--text)}
+.v2-md-signals .v2-item.on:not(.lit) b{font-weight:600}
+.v2-md-signals .v2-item.on:not(.lit) .v2-dot{opacity:1}
+.v2-md-signals .v2-item.lit{background:color-mix(in srgb,var(--sc) 13%,transparent);border-color:color-mix(in srgb,var(--sc) 55%,transparent);animation:v2-halo 2.8s ease-out infinite}
+.v2-md-signals .v2-item.lit:hover{background:color-mix(in srgb,var(--sc) 18%,transparent)}
+.v2-md-signals .v2-item.lit.on{background:color-mix(in srgb,var(--sc) 24%,transparent);border-color:var(--sc)}
+.v2-md-signals .v2-item.lit b{color:var(--text);font-weight:600}
+.v2-md-signals .v2-list{padding-left:10px;padding-right:10px}   /* 光暈往外散 7px，留空間不被清單邊緣切掉 */
+@media (prefers-reduced-motion:reduce){ .v2-md-signals .v2-item.lit{animation:none} }
