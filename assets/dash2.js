@@ -154,7 +154,8 @@ function stackCharts(el,specs){
   if(!window.LightweightCharts){ el.innerHTML='<p class="v2-empty">圖表載入失敗（需要網路連線）</p>'; return ()=>{}; }
   el.innerHTML=specs.map(s=>`<div class="v2-c" style="flex:${s.flex||1}"><span class="v2-clab">${s.label}</span></div>`).join('');
   const K=COL(), divs=$$('.v2-c',el), charts=specs.map((s,i)=>{
-    const ch=U.baseChart(divs[i],{rightPriceScale:{minimumWidth:80},timeScale:{visible:i===specs.length-1}});
+    // 手機價格欄窄一點，把寬度留給圖（數字較長時仍會自動加寬）
+    const ch=U.baseChart(divs[i],{rightPriceScale:{minimumWidth:isM()?52:80},timeScale:{visible:i===specs.length-1}});
     const dp=s.dp??0, pf={type:'price',precision:dp,minMove:Math.pow(10,-dp)}, lc=s.color||K.blue;
     const ser=s.type==='hist'?ch.addHistogramSeries({priceFormat:pf,color:rgba(K.acc,.55),priceLineVisible:false})
       : s.type==='area'?ch.addAreaSeries({lineColor:lc,topColor:rgba(lc,.18),bottomColor:rgba(lc,.02),lineWidth:2,priceFormat:pf})
@@ -167,8 +168,11 @@ function stackCharts(el,specs){
   ST.charts.push(...charts);
   const sync=U.syncCharts(charts), lastD=specs.map(s=>s.data.length?s.data[s.data.length-1].time:'').sort().pop(), firstD=specs.map(s=>s.data.length?s.data[0].time:'9').sort()[0];
   let cur=prefs.range;
+  // 疊在一起的圖價格欄寬度要一樣，時間軸才會上下對齊（手機價格欄最小寬度較窄，數字長短不同時會不一樣寬）
+  const align=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{ if(charts.length<2) return;
+    try{ const w=Math.max(...charts.map(c=>c.priceScale('right').width())); if(w>0) charts.forEach(c=>c.applyOptions({rightPriceScale:{minimumWidth:w}})); }catch(e){} }));
   const apply=k=>{ if(k) cur=k; const days=(RANGES.find(x=>x[0]===cur)||RANGES[2])[1];
-    const from=days?new Date((dayNumOf(lastD)-days)*864e5).toISOString().slice(0,10):firstD; sync.set(from<firstD?firstD:from,lastD); };
+    const from=days?new Date((dayNumOf(lastD)-days)*864e5).toISOString().slice(0,10):firstD; sync.set(from<firstD?firstD:from,lastD); align(); };
   apply();
   // 圖表建立當下常量不到寬度，setVisibleRange 會失效：量到寬度後再套用一次
   const ro=new ResizeObserver(es=>{ if(es[0].contentRect.width>0){ ro.disconnect(); requestAnimationFrame(()=>apply()); } }); ro.observe(divs[0]); ST.ros.push(ro);
@@ -369,8 +373,8 @@ function detailSignal(id){
       <div class="v2-big"><span>訊號次數</span><b class="num">${b?b.count:'…'}</b><em>${b&&b.events[0]?`最近一次 ${ymd(b.events[0]['首日日期'])}`:''}</em></div>
       ${b?`<div class="v2-big"><span>30 天超額期望值</span>${(()=>{ const x=ex.find(r=>r['持有週期']==='30天'); return x?`<b class="num ${cls(x['超額期望值'])}">${sign(x['超額期望值'])}${x['超額期望值'].toFixed(2)}%</b><em>勝率 ${x['訊號勝率']}%（基準 ${x['基準勝率']}%）</em>`:'<b>—</b><em>樣本不足</em>'; })()}</div>`:''}
     </div>
-    ${b?`<div class="v2-tw"><table class="v2-t"><thead><tr><th>持有天數</th><th>樣本</th><th>勝率</th><th>基準勝率</th><th>期望值</th><th>基準期望值</th><th>超額期望值</th></tr></thead><tbody>
-      ${ex.map(x=>`<tr><td>${x['持有週期']}</td><td class="num">${x['訊號樣本數']}</td><td class="num">${x['訊號勝率']}%</td><td class="num dim">${x['基準勝率']}%</td><td class="num ${cls(x['訊號期望值'])}">${sign(x['訊號期望值'])}${x['訊號期望值']}%</td><td class="num dim">${x['基準期望值']}%</td><td class="num ${cls(x['超額期望值'])}"><b>${sign(x['超額期望值'])}${x['超額期望值']}%</b></td></tr>`).join('')}
+    ${b?`<div class="v2-tw"><table class="v2-t v2-sigt"><thead><tr><th>持有天數</th><th>樣本</th><th>勝率</th><th>基準勝率</th><th>期望值</th><th>基準期望值</th><th>超額期望值</th></tr></thead><tbody>
+      ${ex.map(x=>`<tr><td>${x['持有週期']}</td><td class="num">${x['訊號樣本數']}</td><td class="num">${x['訊號勝率']}%<small class="v2-m-base">基準 ${x['基準勝率']}%</small></td><td class="num dim">${x['基準勝率']}%</td><td class="num ${cls(x['訊號期望值'])}">${sign(x['訊號期望值'])}${x['訊號期望值']}%<small class="v2-m-base">基準 ${x['基準期望值']}%</small></td><td class="num dim">${x['基準期望值']}%</td><td class="num ${cls(x['超額期望值'])}"><b>${sign(x['超額期望值'])}${x['超額期望值']}%</b></td></tr>`).join('')}
       </tbody></table><p class="v2-note">天數是日曆天；${def.kind==='high'?'BC 燈號的勝率是之後上漲的比例，亮燈本身不是賣出訊號。':'勝率＝持有到期滿時上漲的比例；基準＝所有交易日。'}</p></div>`
       :'<p class="v2-empty">計算回測中…</p>'}
     <div class="v2-cs" id="cs"></div>

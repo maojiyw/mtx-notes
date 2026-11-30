@@ -285,7 +285,7 @@ html[data-theme="paper"] .v2-pal-box{box-shadow:6px 6px 0 #111}
 /* ---------- 手機版（視窗寬 1099px 以下；dash2.js 的 MQ 同一個斷點）----------
    左側選單 → 上方標題列＋下方五個分頁（設定在標題列右邊）；整頁一起捲動（不用固定高度，iOS 網址列才會自動收起）；
    清單與詳細拆成兩層：#/chips 只顯示清單（#view 沒有 m-det），#/chips/bp 只顯示詳細（#view.m-det）。 */
-.v2-top,.v2-tabs,.v2-m-only{display:none}
+.v2-top,.v2-tabs,.v2-m-only,.v2-m-base{display:none}
 @media (max-width:1099px){
   body[data-page="dash2"]{overflow:visible;font-size:14px}
   .v2{display:block;height:auto}
@@ -324,10 +324,46 @@ html[data-theme="paper"] .v2-pal-box{box-shadow:6px 6px 0 #111}
   .v2-lp,.v2-det{overflow:visible}
   #view.m-det .v2-lp,#view:not(.m-det) .v2-det{display:none}
   .v2-list{overflow:visible}
-  .v2-md-log .v2-list{overflow-x:auto}   /* 事件表先左右滑（第二階段改成卡片） */
   .v2-item{padding:10px 8px;min-height:48px}
   .v2-det{padding:12px 14px 16px}
   .v2-dh{flex-wrap:wrap}
+  /* 事件紀錄（第二階段）：同一張表，每列改成兩行卡片——第一行 日期・類型・項目・加權，第二行 內容・漲跌；表頭不顯示 */
+  .v2-lh-log{gap:8px}
+  .v2-lh-log .v2-filter{flex:1 1 100%;padding:7px 10px}
+  .v2-lh-log kbd{display:none}
+  .v2-lh-log .v2-seg{flex:1 1 100%;display:flex}
+  .v2-lh-log .v2-seg button{flex:1;padding:6px 0}
+  .v2-chip{padding:4px 10px;font-size:12.5px}
+  .v2-sel{flex:1 1 100%;margin-left:0;padding:6px 8px}
+  .v2-md-log .v2-list{padding:0 4px 8px}
+  .v2-logt,.v2-logt tbody{display:block}
+  .v2-logt thead{display:none}
+  .v2-logt tr.v2-item{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:3px;padding:9px 6px;border-radius:0;border:0;border-bottom:1px solid var(--line);min-height:0}
+  html[data-theme="paper"] .v2-logt tr.v2-item{border-bottom:1px dashed rgba(17,17,17,.25)}
+  .v2-logt td{display:block;padding:0;border:0;background:transparent!important}
+  .v2-logt td:nth-child(1){grid-area:1/1;font-size:12px;color:var(--muted)}
+  .v2-logt td:nth-child(2){grid-area:1/2}
+  .v2-logt td:nth-child(3){grid-area:1/3;overflow:hidden;text-overflow:ellipsis}
+  .v2-logt td:nth-child(4){grid-area:1/4}
+  .v2-logt td:nth-child(5){grid-area:2/4}
+  .v2-logt td:nth-child(6){grid-area:2/1/3/4}
+  .v2-logt td:nth-child(6):empty{display:none}
+  .v2-logt .v2-txt{max-width:none;white-space:normal;font-size:12.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .v2-logt tr.v2-item.on{background:var(--sel)}
+  /* 訊號勝率表：基準兩欄收起來，改成在勝率、期望值下面用小字寫基準 */
+  .v2-sigt th:nth-child(4),.v2-sigt td:nth-child(4),.v2-sigt th:nth-child(6),.v2-sigt td:nth-child(6){display:none}
+  .v2-sigt th,.v2-sigt td{padding:5px 6px}
+  .v2-sigt th:not(:first-child){text-align:right}
+  .v2-sigt td{vertical-align:top}
+  .v2-m-base{display:block;font-family:var(--mono);font-size:10.5px!important;color:var(--dim)!important;line-height:1.3}
+  /* 詳細頁上方的摘要：兩欄；數量是奇數時第一格占滿一列，統計表（近 7／30／90 天…）占滿一列 */
+  .v2-dsum{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .v2-dsum > .v2-stats{grid-column:1/-1}
+  .v2-dsum:not(:has(> .v2-stats)) > :first-child:nth-last-child(2n+1){grid-column:1/-1}
+  .v2-big{padding:8px 10px}
+  .v2-big > b{font-size:20px}
+  /* 圖表：手機矮一點（電腦版 420px） */
+  .v2-cs{height:320px}
   /* 設定 */
   .v2-set{grid-template-columns:minmax(0,1fr)}
   .v2-subnav{display:none}
