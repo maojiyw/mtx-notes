@@ -462,3 +462,47 @@ html[data-theme="paper"] .v2-pop-box{box-shadow:6px 6px 0 #111}
 .v2-md-signals .v2-item.lit b{color:var(--text);font-weight:600}
 .v2-md-signals .v2-list{padding-left:10px;padding-right:10px}   /* 光暈往外散 7px，留空間不被清單邊緣切掉 */
 @media (prefers-reduced-motion:reduce){ .v2-md-signals .v2-item.lit{animation:none} }
+
+/* ---------- 搜尋面板的輸入列：輸入框＋「取消」（取消只在手機版顯示） ---------- */
+.v2-pal-in{display:flex;align-items:center;border-bottom:var(--bw) solid var(--line)}
+.v2-pal-box .v2-pal-in input{flex:1;min-width:0;border-bottom:0;-webkit-appearance:none;appearance:none}
+.v2-pal-x{display:none}
+
+/* ---------- 手機版第三階段（視窗寬 1099px 以下）：點擊範圍、輸入框字級、搜尋面板占滿畫面 ----------
+   放在檔案最後，才蓋得過上面 Keyspace 細節區的 .v2-pal-box 圓角與陰影 */
+@media (max-width:1099px){
+  /* iOS：輸入框字小於 16px，點進去會自動放大畫面 */
+  .v2-filter,.v2-sel,.v2-pal-box .v2-pal-in input{font-size:16px}
+  /* 點擊範圍：清單列至少 44px、按鈕約 36～38px（Apple 建議 44pt） */
+  .v2-li,.v2-pos,.v2-feed a{min-height:44px}
+  .v2-ch{padding:2px 4px 2px 14px}
+  .v2-ch a{padding:10px}
+  .v2-top-btn{width:44px;height:44px}
+  .v2-seg button{min-height:36px;padding:0 12px}
+  .v2-btn{min-height:38px;padding:6px 12px}
+  .v2-chip{min-height:34px}
+  .v2-dates{gap:8px}
+  .v2-dates a{padding:5px 10px}
+  .v2-ons .v2-badge{padding:5px 10px}
+  .v2-more{padding:10px 18px}
+  .v2-top .v2-logo{position:relative}
+  .v2-top .v2-logo::after{content:'';position:absolute;inset:-9px}   /* 左上 MTX：看起來一樣大，可以點的範圍放大到 44px */
+  .v2-filter{padding:7px 10px}
+  .v2-note a,.v2-stats.wide a,.v2-links-m a{display:inline-block;padding:8px 0}
+  .v2-links-m{gap:0 18px;padding:4px 14px}
+  /* 搜尋面板：占滿整個畫面（避開瀏海與底部手勢列），不顯示鍵盤操作說明 */
+  .v2-pal{padding:0;align-items:stretch}
+  .v2-pal-box{width:100%;max-height:none;border:0;border-radius:0;box-shadow:none!important;padding-top:env(safe-area-inset-top)}
+  .v2-pal-box .v2-pal-in input{padding:12px 4px 12px 16px}
+  .v2-pal-x{display:block;flex:none;font:inherit;font-size:15px;color:var(--acc);background:none;border:0;padding:0 16px;height:48px;cursor:pointer}
+  .v2-pal-l{flex:1;overscroll-behavior:contain;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+  .v2-pal-i{min-height:44px;align-items:center}
+  .v2-pal-f{display:none}
+}
+/* 觸控裝置（沒有滑鼠）：不顯示鍵盤快速鍵的提示與說明；按下去時給回饋（取代 iOS 預設的灰色閃一下） */
+@media (hover:none) and (pointer:coarse){
+  .v2 kbd,.v2-pal-f,#set-keys,.v2-subnav a[href="#set-keys"]{display:none}
+  .v2-kpi,.v2-item,.v2-li,.v2-pos,.v2-feed a,.v2-tabs a,.v2-top-btn,.v2-pal-i{-webkit-tap-highlight-color:transparent}
+  .v2-kpi:active,.v2-item:active,.v2-li:active,.v2-pos:active,.v2-feed a:active,.v2-pal-i:active{background:var(--hover)}
+  .v2-tabs a:active .v2-ico,.v2-top-btn:active{color:var(--acc)}
+}
