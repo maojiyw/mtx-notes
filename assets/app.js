@@ -27,8 +27,8 @@ function nav(activeId){
   $('#nav').innerHTML = `<div class="nav-in"><a class="brand" href="${base}index.html"><div class="brand-logo">MTX</div><span>復盤筆記</span></a>
     <nav class="nav-tabs">
       <a href="${base}dashboard-v1.html" class="tab-dash${onDash?' on':''}" aria-label="儀表板v1（電腦版）" title="儀表板v1（電腦版）"><i class="ico">▦</i><span class="lbl"><span class="lbl-long">儀表板</span>v1</span></a>
-      <a href="${base}dashboard-v2.html" class="tab-dash" aria-label="儀表板v2（電腦版）" title="儀表板v2（電腦版）"><i class="ico">▦</i><span class="lbl"><span class="lbl-long">儀表板</span>v2</span></a>
-      <a href="${base}index.html#list" class="tab-review${onChips||onTopics||onSignals||onDash?'':' on'}"><i class="ico">▤</i>每週復盤<span class="cnt">${D.reviews.length}</span></a>
+      <a href="${base}index.html" class="tab-dash" aria-label="儀表板v2（首頁）" title="儀表板v2（首頁）"><i class="ico">▦</i><span class="lbl"><span class="lbl-long">儀表板</span>v2</span></a>
+      <a href="${base}home.html#list" class="tab-review${onChips||onTopics||onSignals||onDash?'':' on'}"><i class="ico">▤</i>每週復盤<span class="cnt">${D.reviews.length}</span></a>
       <a href="${base}chips.html" class="tab-chips${onChips?' on':''}"><i class="live"></i>每日籌碼</a>
       <a href="${base}signals.html" class="tab-signals${onSignals?' on':''}" aria-label="訊號回測"><i class="ico">◎</i><span class="lbl">訊號回測</span></a>
       <a href="${base}topics.html" class="tab-search${onTopics?' on':''}" aria-label="搜尋與主題"><i class="ico">⌕</i><span class="lbl">搜尋</span></a>
@@ -2033,7 +2033,7 @@ function dashCharts(d,host){
 }
 function dashNotes(d,el){
   const N=d.rows.filter(r=>r.note).reverse().slice(0,15);
-  el.innerHTML=`<div class="dp-h"><span>每日短評</span><a href="index.html#notesSec">看全部與判斷回測 →</a></div><div class="dp-b">${N.length?N.map(r=>{ const {dir,label,text}=noteTag(r.note);
+  el.innerHTML=`<div class="dp-h"><span>每日短評</span><a href="home.html#notesSec">看全部與判斷回測 →</a></div><div class="dp-b">${N.length?N.map(r=>{ const {dir,label,text}=noteTag(r.note);
     return `<div class="dn-item"><div class="dn-d"><b>${md(r.date)}</b><span>${weekday(r.date)}</span><span class="num ${cls(r.chg)}">${fmt(r.idx,0)}　${r.pct==null?'—':sign(r.pct)+r.pct.toFixed(2)+'%'}</span></div>
       <p>${dir?`<span class="ntag ntag-${dir==='多'?'up':dir==='空'?'down':'flat'}">${escTxt(label)}</span>`:''}${escTxt(text)}</p></div>`; }).join(''):'<p class="dim">還沒有短評</p>'}</div>`;
 }
