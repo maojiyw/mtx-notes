@@ -23,10 +23,12 @@ const dayOf = t => DAILY.find(d=>d.time===t);
 
 /* ---------- nav ---------- */
 function nav(activeId){
-  const onChips = activeId==='chips', onTopics = activeId==='topics', onSignals = activeId==='signals';
+  const onChips = activeId==='chips', onTopics = activeId==='topics', onSignals = activeId==='signals', onDash = activeId==='dash';
   $('#nav').innerHTML = `<div class="nav-in"><a class="brand" href="${base}index.html"><div class="brand-logo">MTX</div><span>復盤筆記</span></a>
     <nav class="nav-tabs">
-      <a href="${base}index.html#list" class="tab-review${onChips||onTopics||onSignals?'':' on'}"><i class="ico">▤</i>每週復盤<span class="cnt">${D.reviews.length}</span></a>
+      <a href="${base}dashboard-v1.html" class="tab-dash${onDash?' on':''}" aria-label="儀表板v1（電腦版）" title="儀表板v1（電腦版）"><i class="ico">▦</i><span class="lbl"><span class="lbl-long">儀表板</span>v1</span></a>
+      <a href="${base}dashboard-v2.html" class="tab-dash" aria-label="儀表板v2（電腦版）" title="儀表板v2（電腦版）"><i class="ico">▦</i><span class="lbl"><span class="lbl-long">儀表板</span>v2</span></a>
+      <a href="${base}index.html#list" class="tab-review${onChips||onTopics||onSignals||onDash?'':' on'}"><i class="ico">▤</i>每週復盤<span class="cnt">${D.reviews.length}</span></a>
       <a href="${base}chips.html" class="tab-chips${onChips?' on':''}"><i class="live"></i>每日籌碼</a>
       <a href="${base}signals.html" class="tab-signals${onSignals?' on':''}" aria-label="訊號回測"><i class="ico">◎</i><span class="lbl">訊號回測</span></a>
       <a href="${base}topics.html" class="tab-search${onTopics?' on':''}" aria-label="搜尋與主題"><i class="ico">⌕</i><span class="lbl">搜尋</span></a>
@@ -81,19 +83,32 @@ function liveTicker(){
 }
 
 /* ---------- charts ---------- */
+// 圖表配色：儀表板是淺色「計分板」風格（2026-11-30 POC），其他頁維持深色
+// 儀表板v2 可切換主題（<html data-theme>：dark／light＝Keyspace 的深色／淺色，paper＝計分板），圖表建立時讀目前主題
+const CT_PAPER={bg:'#FFFDF7',text:'#55524A',grid:'rgba(17,17,17,.07)',border:'#111111',cross:'#111111',label:'#111111'};
+const CT_DARK={bg:'#151A23',text:'#8A94A7',grid:'rgba(35,43,58,.6)',border:'#232B3A',cross:'#5D677B',label:'#2E3850'};
+// Keyspace 的配色（tokens.css 的 oklch 換算成 sRGB）：surface-panel、ink-muted、line-hair、ink-faint
+const CT_KS_DARK={bg:'#12171A',text:'#7A8187',grid:'rgba(32,37,40,.9)',border:'#202528',cross:'#4D5459',label:'#30363B',font:"'Geist Mono',monospace"};
+const CT_KS_LIGHT={bg:'#FCFEFF',text:'#6C7378',grid:'rgba(219,223,226,.8)',border:'#DBDFE2',cross:'#999FA4',label:'#474E53',font:"'Geist Mono',monospace"};
+const chartTheme = () => { const t=document.documentElement.dataset.theme;
+  if(page==='dash'||t==='paper') return CT_PAPER;
+  if(page==='dash2') return t==='light'?CT_KS_LIGHT:CT_KS_DARK;
+  return CT_DARK; };
 function baseChart(el,extra){
-  const ch=LightweightCharts.createChart(el,Object.assign({
+  const CT=chartTheme();
+  const ch=LightweightCharts.createChart(el,{
     autoSize:true,
-    layout:{background:{type:'solid',color:'#151A23'},textColor:'#8A94A7',fontSize:11,fontFamily:"'JetBrains Mono',monospace"},
-    grid:{vertLines:{visible:false},horzLines:{color:'rgba(35,43,58,.6)'}},
-    rightPriceScale:{borderColor:'#232B3A'},
-    timeScale:{borderColor:'#232B3A',fixLeftEdge:true,fixRightEdge:true,minBarSpacing:0.05},
-    crosshair:{mode:LightweightCharts.CrosshairMode.Magnet,vertLine:{color:'#5D677B',labelBackgroundColor:'#2E3850'},horzLine:{color:'#5D677B',labelBackgroundColor:'#2E3850'}},
+    layout:{background:{type:'solid',color:CT.bg},textColor:CT.text,fontSize:11,fontFamily:CT.font||"'JetBrains Mono',monospace"},
+    grid:{vertLines:{visible:false},horzLines:{color:CT.grid}},
+    rightPriceScale:{borderColor:CT.border},
+    timeScale:{borderColor:CT.border,fixLeftEdge:true,fixRightEdge:true,minBarSpacing:0.05},
+    crosshair:{mode:LightweightCharts.CrosshairMode.Magnet,vertLine:{color:CT.cross,labelBackgroundColor:CT.label},horzLine:{color:CT.cross,labelBackgroundColor:CT.label}},
     // 全站圖表：電腦點一下圖表後才用滾輪放大縮小（見 clickToZoom）、按住拖曳左右移動；手機兩指縮放、左右滑動（上下滑仍捲動頁面）
     handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
     handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:false},
     localization:{locale:'zh-TW'}
-  },extra||{}));
+  });
+  if(extra) ch.applyOptions(extra);   // 逐層合併（只改傳入的項目，例如 timeScale.visible 不會蓋掉 fixLeftEdge）
   clickToZoom(ch,el);
   return ch;
 }
@@ -1907,6 +1922,175 @@ function glossary(root){
   window.addEventListener('scroll',hide,{passive:true});
 }
 
+/* =====================================================================
+   儀表板（dashboard.html；2026-11-30 起，電腦版分割畫面）
+   - 一個畫面看完今天：上方 KPI 列；左上加權指數＋外資 BP＋微台多單（共用時間軸）；右上燈號、每日短評；下方近 10 日籌碼、信用交易
+   - 燈號狀態沿用訊號回測的算法（backtest.js 的 SIGNALS.detect、MTXSheet.bpRedLine），不另外寫一套
+   - 只做電腦版（視窗寬 1100px 以上）；較窄時改成上下排列並顯示提示，手機版之後另外做
+   ===================================================================== */
+const DASH_LIGHTS=[
+  ['落底',[['strong','強烈落底']]],
+  ['BP過熱',[['bpv','BP過熱紫燈'],['bp','BP極端過熱紅燈'],['bpx','BP紫爆']]],
+  ['BC過熱',[['bcy','BC過熱黃燈'],['bcg','BC極端過熱綠燈'],['bcx','BC紫爆']]]
+];
+const DASH_FIELD={bp:'bp',bpv:'bp',bpx:'bpRel',bcy:'bc',bcg:'bc',bcx:'bcRel'};   // 判斷用的欄位（當天空白＝今日無資料）
+const DASH_RANGES=[['3M',90],['6M',182],['1Y',365],['3Y',1095],['全部',0]];
+const yi = v => v==null?'—':(v/1e5).toFixed(1)+' 億';   // 選擇權金額：千元 ÷ 10 萬 ＝ 億
+const ymd = s => s.replace(/-/g,'/');
+// 目前部位：從最近一次進場（posBase）依加權收盤推算槓桿 L′＝L×(1+r)÷(1+L×r)
+function posLev(L){
+  const P=D.reviews[0].posBase; if(!P||!L||L.idx==null||L.date<P.date) return null;
+  const r=L.idx/P.price-1, lev=P.lev*(1+r)/(1+P.lev*r);
+  return lev>0&&isFinite(lev)?{lev,P}:null;
+}
+// 各燈號今天的狀態：亮燈中連續幾個交易日、上次亮燈日、當天數值與門檻
+function dashLights(d){
+  const BT=window.MTXBacktest, mk=BT.Market(d.rows), n=mk.n, L=mk.rows[n-1], out={};
+  const state=(lit,val,thr)=>{ const set=new Set(lit); let s=0; for(let i=n-1;i>=0&&set.has(i);i--) s++;
+    const last=lit.length?lit[lit.length-1]:null;
+    return {on:s>0, streak:s, last:last==null?null:mk.d[last], ago:last==null?null:mk.t[n-1]-mk.t[last], val, thr, lit}; };   // lit：每個亮燈日在 mk 裡的索引（儀表板v2 的事件紀錄用）
+  // BP極端過熱紅燈：Sheet1 的 BP 序列逐日門檻（與主頁 KPI、籌碼小圖相同）
+  const T=MTXSheet.bpRedLine(d.bpSeries||[]), tl=T[T.length-1];
+  out.bp=state(T.filter(x=>x.date>='2012-01-01'&&x.bp>=x.thr).map(x=>mk.idxOf.get(x.date)).filter(i=>i!=null),
+    tl&&tl.date===L.date?tl.bp:null, tl&&tl.thr);
+  ['bpv','bpx','bcy','bcg','bcx'].forEach(id=>{ const det=BT.SIGNALS.find(s=>s.id===id).detect({mk,bpSeries:d.bpSeries}); out[id]=state(det.lit,det.lastVal,det.lastThr); });
+  const sl=[]; mk.rows.forEach((r,i)=>{ if(isStrong(r)) sl.push(i); });
+  out.strong=state(sl,null,null);
+  Object.keys(DASH_FIELD).forEach(id=>{ out[id].miss=L[DASH_FIELD[id]]==null; });
+  return {out, last:L, redThr:tl&&tl.thr, mk};
+}
+function dashLightTile(id,name,s,L){
+  let sub, extra='';
+  if(s.miss) sub='今日無資料';
+  else if(s.on) sub=`亮燈中・連 ${s.streak} 天`;
+  else sub=s.last?`上次 ${ymd(s.last)}（${s.ago} 天前）`:'2012 年以來未亮';
+  if(id==='strong'){
+    const g=[L.g1,L.g2].filter(Boolean).sort((a,b)=>b.n-a.n)[0];
+    extra=`<em>${L.chg==null||L.chg>=0?'今日收漲，不判斷':g&&g.n?`今日 ${g.n}｜${g.items.join('、')}`:'今日 0 項'}</em>`;
+  } else if(!s.miss&&s.val!=null&&s.thr){
+    const p=s.val/s.thr*100;
+    extra=`<div class="dl-bar"><i style="width:${Math.min(100,Math.max(0,p)).toFixed(0)}%"></i></div><em>${p<0?'今日為負值（遠低於門檻）':`今日達門檻的 ${p.toFixed(0)}%`}</em>`;
+  }
+  return `<a class="dl${s.on?' on':''}${id==='strong'?' wide':''}" href="signals.html#${id}" style="--sc:${SIG_COLOR[id]||'#3B82F6'}" title="看「${name}」的歷史回測"><b><i class="bt-dot"></i>${name}</b><span>${sub}</span>${extra}</a>`;
+}
+function dashKpis(d,lights){
+  const L=d.rows[d.rows.length-1], hi=D.campaign.high, lo=D.campaign.low, pos=posLev(L), rv=D.reviews[0];
+  const k=(t,v,sub,c='')=>`<div class="kpi"><span>${t}</span><b class="num ${c}">${v}</b><em>${sub}</em></div>`;
+  return k(`最新收盤（${md(L.date)} ${weekday(L.date)}）`,fmt(L.idx),`${sign(L.chg)}${n2(L.chg)}（${L.pct==null?'—':sign(L.pct)+L.pct.toFixed(2)+'%'}）`,cls(L.chg))
+    + k('目前部位（推算）',pos?pos.lev.toFixed(2)+'x':(rv.position||'—'),pos?`${md(pos.P.date)} ${pos.P.txt||`以 ${pos.P.lev} 倍進場`}`:'依最新一篇復盤')
+    + k('外資 BP 金額',yi(L.bp),`BP紅燈門檻 ${yi(lights.redThr)}`,L.bp!=null&&lights.redThr&&L.bp>=lights.redThr?'purple':'')
+    + k('外資期貨（相對結算）',n0(L.fiRel)+' 口',`較前日 ${L.fiDelta==null?'—':sign(L.fiDelta)+fmt(L.fiDelta,0)}`,cls(L.fiRel))
+    + k('距前高',`${((L.idx/hi.value-1)*100).toFixed(1)}%`,`前高 ${fmt(hi.value,0)}（${md(hi.date)}）・波段低點 ${fmt(lo.value,0)}`,cls(L.idx-hi.value))
+    + `<a class="kpi kpi-link" href="${reviewUrl(rv)}"><span>最新復盤（${md(rv.date)}）</span><b>${escTxt(rv.title)}</b><em>閱讀本週復盤 →</em></a>`;
+}
+function dashCharts(d,host){
+  const R=d.rows, T=MTXSheet.bpRedLine(d.bpSeries||[]), thr=new Map(T.map(x=>[x.date,x.thr])), byDate=new Map(R.map(r=>[r.date,r]));
+  let cur='1Y';
+  host.innerHTML=`<div class="dp-h"><span>加權指數・外資 BP・微台多單 <em>共用時間軸；藍方塊＝復盤日（點一下開啟）、紫箭頭＝BP紅燈首日、紅箭頭＝強烈落底</em></span>
+      <span class="dc-rng">${DASH_RANGES.map(([k])=>`<button type="button" data-r="${k}"${k===cur?' class="on"':''}>${k}</button>`).join('')}</span></div>
+    <div class="dc-leg" id="dcLeg"></div>
+    <div class="dc-stack"><div class="dc" id="dc1"></div><div class="dc" id="dc2"><span class="dc-lab">外資 BP（億）・虛線＝BP紅燈門檻</span></div><div class="dc" id="dc3"><span class="dc-lab">微台多單（柱）・持倉百分位（線）</span></div></div>`;
+  if(!window.LightweightCharts){ $('#dc1').innerHTML='<p class="mini-empty">圖表載入失敗（需要網路連線）</p>'; return; }
+  const ps={rightPriceScale:{minimumWidth:76}}, hideT=Object.assign({timeScale:{visible:false}},ps);
+  const c1=baseChart($('#dc1'),hideT), c2=baseChart($('#dc2'),hideT), c3=baseChart($('#dc3'),ps);
+  const s1=c1.addAreaSeries({lineColor:'#111111',topColor:'rgba(17,17,17,.10)',bottomColor:'rgba(17,17,17,.01)',lineWidth:2,priceFormat:{type:'price',precision:0,minMove:1}});
+  s1.setData(R.map(r=>({time:r.date,value:r.idx})));
+  const strong=[]; let last=-1e9; R.forEach((r,i)=>{ if(isStrong(r)){ if(i-last>=10) strong.push(r.date); last=i; } });   // 同訊號回測：冷卻 10 個交易日
+  s1.setMarkers([
+    ...D.reviews.filter(r=>byDate.has(r.date)).map(r=>({time:r.date,position:'belowBar',color:'#3B82F6',shape:'square',size:0.7})),
+    ...MTXSheet.bpRedDays(d.bpSeries||[]).filter(t=>byDate.has(t)).map(t=>({time:t,position:'aboveBar',color:PURPLE,shape:'arrowDown'})),
+    ...strong.map(t=>({time:t,position:'belowBar',color:UP,shape:'arrowUp'}))
+  ].sort((a,b)=>a.time<b.time?-1:1));
+  s1.createPriceLine({price:D.campaign.high.value,color:'#5D677B',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'前高'});
+  c1.subscribeClick(p=>{ if(!p||!p.time) return; const r=D.reviews.find(r=>r.date===timeStr(p.time)); if(r) location.href=reviewUrl(r); });
+  const yiF={type:'custom',formatter:v=>(v/1e5).toFixed(0)+' 億'};
+  const h2=c2.addHistogramSeries({priceFormat:yiF});
+  h2.setData(R.filter(r=>r.bp!=null).map(r=>{ const t=thr.get(r.date); return {time:r.date,value:r.bp,color:t&&r.bp>=t?PURPLE:'rgba(17,17,17,.28)'}; }));
+  const l2=c2.addLineSeries({color:UP,lineStyle:2,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:yiF});
+  l2.setData(R.filter(r=>thr.has(r.date)).map(r=>({time:r.date,value:thr.get(r.date)})));
+  const h3=c3.addHistogramSeries({priceScaleId:'mx',priceFormat:{type:'volume'},color:'rgba(214,40,40,.30)',lastValueVisible:false,priceLineVisible:false});
+  c3.priceScale('mx').applyOptions({scaleMargins:{top:0.15,bottom:0}});
+  h3.setData(R.filter(r=>r.mxLong!=null).map(r=>({time:r.date,value:r.mxLong})));
+  const l3=c3.addLineSeries({color:'#F59E0B',lineWidth:2,priceFormat:{type:'custom',formatter:v=>v.toFixed(0)+'%'}});
+  l3.setData(R.filter(r=>r.rtLongPct!=null).map(r=>({time:r.date,value:r.rtLongPct})));
+
+  const leg=$('#dcLeg');
+  const show=t=>{ const r=(t&&byDate.get(t))||R[R.length-1], th=thr.get(r.date), red=r.bp!=null&&th&&r.bp>=th;
+    leg.innerHTML=`<b>${ymd(r.date)}</b> 加權 <b class="num ${cls(r.chg)}">${fmt(r.idx)}</b> <span class="num ${cls(r.chg)}">${r.pct==null?'':sign(r.pct)+r.pct.toFixed(2)+'%'}</span>`+
+      `<span class="sep">｜</span>BP <b class="num"${red?' style="color:#C084FC"':''}>${yi(r.bp)}</b> <span class="dim">紅燈 ${yi(th)}</span>`+
+      `<span class="sep">｜</span>微台多單 <b class="num">${n0(r.mxLong)}</b> <span class="dim">百分位 ${r.rtLongPct==null?'—':r.rtLongPct.toFixed(0)+'%'}</span>`+
+      (isStrong(r)?'<span class="sep">｜</span><span class="up">強烈落底</span>':''); };
+  show(null);
+  [c1,c2,c3].forEach(c=>c.subscribeCrosshairMove(p=>show(p&&p.time?timeStr(p.time):null)));
+
+  const sync=syncCharts([c1,c2,c3]), lastD=R[R.length-1].date;
+  const apply=()=>{ const days=DASH_RANGES.find(x=>x[0]===cur)[1];
+    const from=days?new Date((dayNumOf(lastD)-days)*864e5).toISOString().slice(0,10):R[0].date; sync.set(from,lastD); };
+  host.querySelectorAll('.dc-rng button').forEach(b=>b.onclick=()=>{ cur=b.dataset.r; host.querySelectorAll('.dc-rng button').forEach(x=>x.classList.toggle('on',x===b)); apply(); });
+  apply();
+  // 圖表建立當下常量不到寬度，setVisibleRange 會失效：量到寬度後再套用一次
+  const ro=new ResizeObserver(es=>{ if(es[0].contentRect.width>0){ ro.disconnect(); requestAnimationFrame(apply); } }); ro.observe($('#dc1'));
+}
+function dashNotes(d,el){
+  const N=d.rows.filter(r=>r.note).reverse().slice(0,15);
+  el.innerHTML=`<div class="dp-h"><span>每日短評</span><a href="index.html#notesSec">看全部與判斷回測 →</a></div><div class="dp-b">${N.length?N.map(r=>{ const {dir,label,text}=noteTag(r.note);
+    return `<div class="dn-item"><div class="dn-d"><b>${md(r.date)}</b><span>${weekday(r.date)}</span><span class="num ${cls(r.chg)}">${fmt(r.idx,0)}　${r.pct==null?'—':sign(r.pct)+r.pct.toFixed(2)+'%'}</span></div>
+      <p>${dir?`<span class="ntag ntag-${dir==='多'?'up':dir==='空'?'down':'flat'}">${escTxt(label)}</span>`:''}${escTxt(text)}</p></div>`; }).join(''):'<p class="dim">還沒有短評</p>'}</div>`;
+}
+function dashTable(d,el){
+  const R=d.rows.slice(-10).reverse();
+  const sigTxt=r=>{ if(isStrong(r)) return '<span class="pill r">強烈落底</span>'; const g=[r.g1,r.g2].filter(Boolean).sort((a,b)=>b.n-a.n)[0];
+    return g&&g.n?`<span title="${g.items.join('、')}">${g.n}｜${g.items.join('、')}</span>`:'<span class="dim">—</span>'; };
+  el.innerHTML=`<div class="dp-h"><span>每日籌碼 <em>近 10 個交易日</em></span><a href="chips.html">完整明細與走勢 →</a></div><div class="dp-b dp-flush"><table class="t dash-t"><thead><tr>
+      <th>日期</th><th class="r">加權</th><th class="r">漲跌%</th><th class="r">外資現貨(億)</th><th class="r">期貨相對結算</th><th class="r">較前日</th><th class="r">BP(億)</th><th class="r">微台多</th><th class="r">微台空</th><th>落底訊號</th></tr></thead><tbody>
+    ${R.map(r=>`<tr${isStrong(r)?' class="sig"':''}><td class="num">${md(r.date)}</td><td class="r num">${n2(r.idx)}</td><td class="r num ${cls(r.pct)}">${r.pct==null?'—':sign(r.pct)+r.pct.toFixed(2)+'%'}</td>
+      <td class="r num">${r.fiSpot==null?'—':`<span class="${cls(r.fiSpot)}">${sign(r.fiSpot)}${n2(r.fiSpot)}</span>`}</td><td class="r num">${sgn0(r.fiRel)}</td><td class="r num">${sgn0(r.fiDelta)}</td>
+      <td class="r num">${r.bp==null?'—':(r.bp/1e5).toFixed(1)}</td><td class="r num">${n0(r.mxLong)}</td><td class="r num">${n0(r.mxShort)}</td><td class="dash-sig">${sigTxt(r)}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+function dashMargin(el){
+  const head=`<div class="dp-h"><span>信用交易</span><a href="chips.html#credit">看信用交易 →</a></div>`;
+  el.innerHTML=head+'<div class="dp-b"><p class="dim">讀取信用交易試算表中…</p></div>';
+  loadMargin().then(M=>{
+    const R=M.ratio, r=R[R.length-1], rp=R[R.length-2], C=M.credit, c=C[C.length-1];
+    const v=(x,u,d=0)=>x==null?'—':`<span class="${cls(x)}">${sign(x)}${fmt(x,d)}</span> ${u}`;
+    const row=(k,val,sub='')=>`<span>${k}</span><b class="num">${val}</b><em>${sub}</em>`;
+    const etf=Object.keys(M.etfs).map(code=>{ const e=c.etf[code]; if(!e) return '';
+      const st=streaks(C.map(x=>x.etf[code]?x.etf[code].loanChg:0)); return row(`${code} 融資`,v(e.loanChg,'張'),streakTxt(st[st.length-1])); }).join('');
+    el.innerHTML=head+`<div class="dp-b"><div class="dm">
+      ${r?row(`維持率（${md(r[0])}）`,r[1].toFixed(2)+'%',rp?`較前日 ${sign(r[1]-rp[1])}${(r[1]-rp[1]).toFixed(2)}`:''):''}
+      ${row(`上市資增減（${md(c.d)}）`,v(c.twse.loanChg,'億',2))}
+      ${row('上市券增減',v(c.twse.shortChg,'張'))}
+      ${c.tpex?row('上櫃資增減',v(c.tpex.loanChg,'億',2))+row('上櫃券增減',v(c.tpex.shortChg,'張')):row('上櫃','<span class="dim">尚未公布</span>')}
+      ${etf}</div></div>`;
+  }).catch(()=>{ el.innerHTML=head+'<div class="dp-b"><p class="dim">暫時讀不到信用交易試算表，請稍後再試。</p></div>'; });
+}
+function renderDash(){
+  nav('dash');
+  const S=window.MTXSheet, main=$('#main');
+  S.load().then(d=>{
+    const lights=dashLights(d), L=lights.last;
+    main.innerHTML=`<p class="dash-warn">儀表板是電腦版設計（視窗寬 1100px 以上）；手機請看<a href="index.html">主頁</a>與<a href="chips.html">每日籌碼</a>。</p>
+      <section class="dash-kpis">${dashKpis(d,lights)}</section>
+      <section class="dp dp-main" id="dpChart"></section>
+      <div class="dp-side">
+        <section class="dp" id="dpLights"><div class="dp-h"><span>今日燈號 <em>${ymd(L.date)}・點一下看歷史回測</em></span><a href="signals.html">訊號回測 →</a></div>
+          <div class="dp-b">${DASH_LIGHTS.map(([g,list])=>`<div class="dl-grp"><span>${g}</span>${list.map(([id,name])=>dashLightTile(id,name,lights.out[id],L)).join('')}</div>`).join('')}</div></section>
+        <section class="dp" id="dpNotes"></section>
+      </div>
+      <section class="dp" id="dpTable"></section>
+      <section class="dp" id="dpMargin"></section>`;
+    dashCharts(d,$('#dpChart'));
+    dashNotes(d,$('#dpNotes'));
+    dashTable(d,$('#dpTable'));
+    dashMargin($('#dpMargin'));
+  }).catch(e=>{ main.innerHTML=`<p class="loading">暫時讀不到每日籌碼試算表（${escTxt(e.message)}），請稍後重新整理。</p>`; });
+}
+
+if(page==='dash') renderDash();
+// 儀表板v2（assets/dash2.js）共用的工具：同一套格式、圖表、燈號判斷，不另外寫一套
+window.MTXUI = { D, fmt, cls, sign, md, ymd, weekday, dayNumOf, timeStr, escTxt, n0, n2, yi, UP, DN, PURPLE, SIG_COLOR,
+  baseChart, syncCharts, chartTheme, noteTag, isStrong, posLev, dashLights, loadMargin, streaks, streakTxt, reviewUrl, actTxt, levTxt };
 if(page==='home'){ renderHome(); glossary(document.querySelector('main')); }
 if(page==='review'){ renderReview(document.body.dataset.id); highlightHits($('#main')); glossary($('#main')); }
 if(page==='chips') renderChips();

@@ -621,5 +621,5 @@ window.MTXBacktest = (function(){
     return { mk, signals, first: mk.d[0], last: mk.d[mk.n-1], days: mk.n };
   }
 
-  return { run, SIGNALS, HOLD_DAYS, COOLDOWN, holdOutcome, turnPositive, exitRules, flatCompare, highWatch, streaks, streakStudy, topStudy };
+  return { run, Market, SIGNALS, HOLD_DAYS, COOLDOWN, holdOutcome, turnPositive, exitRules, flatCompare, highWatch, streaks, streakStudy, topStudy };
 })();

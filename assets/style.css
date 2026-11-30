@@ -598,3 +598,147 @@ table.ev-t .ev-x:hover{color:var(--text);border-color:var(--muted)}
   table.t.bt.ev-t td.pend{white-space:normal;word-break:keep-all}
   table.t.bt.ev-t th{white-space:normal;min-width:3.2em;line-height:1.3;vertical-align:bottom}
 }
+
+/* ---------- 儀表板（dashboard.html；電腦版分割畫面，手機版之後另外做）---------- */
+.nav-tabs .tab-dash{color:#A5B4FC;border-color:rgba(99,102,241,.45)}
+.nav-tabs .tab-dash.on{color:#C7D2FE;border-color:rgba(99,102,241,.8);background:rgba(99,102,241,.16)}
+body[data-page="dash"] .nav-in{max-width:none}
+.dash{height:calc(100vh - 57px);min-height:680px;padding:10px 12px;display:grid;gap:10px;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1.8fr) minmax(0,1fr)}
+.dash > .loading{grid-column:1/-1}
+.dash-warn{display:none}
+.dash-kpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.5fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.dash-kpis .kpi{padding:7px 14px;min-width:0}
+.dash-kpis .kpi b{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-kpis .kpi b.purple{color:#C084FC}
+.dash-kpis .kpi em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-kpis .kpi-link b{font-size:15px;line-height:1.6;margin:4px 0 3px}
+.dash-kpis .kpi-link em{color:#93C5FD}
+.dash-kpis .kpi-link:hover{background:var(--card2)}
+.dp{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.dp-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600;flex:none;white-space:nowrap}
+.dp-h > span{overflow:hidden;text-overflow:ellipsis}
+.dp-h em{font-style:normal;font-weight:400;font-size:12px;color:var(--muted);margin-left:6px}
+.dp-h a{font-weight:400;font-size:12px;color:var(--muted);flex:none}
+.dp-h a:hover{color:var(--text)}
+.dp-b{flex:1;min-height:0;overflow:auto;padding:8px 12px}
+.dp-b.dp-flush{padding:0}
+.dp-side{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;min-width:0}
+.dc-leg{padding:4px 12px;font-size:12px;color:var(--muted);flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line)}
+.dc-leg .sep{color:var(--dim);margin:0 6px}
+.dc-stack{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:1px;background:var(--line)}
+.dc{position:relative;min-height:0;background:var(--card)}
+.dc-lab{position:absolute;left:8px;top:3px;z-index:3;font-size:11px;color:var(--muted);pointer-events:none;background:rgba(21,26,35,.8);padding:0 6px;border-radius:4px}
+.dc-rng{display:flex;gap:4px;flex:none}
+.dc-rng button{font:inherit;font-size:12px;font-family:var(--mono);padding:0 8px;border-radius:6px;border:1px solid var(--line);background:var(--card2);color:var(--muted);cursor:pointer}
+.dc-rng button:hover{color:var(--text)}
+.dc-rng button.on{color:var(--text);border-color:var(--line2);background:var(--line2)}
+.dl-grp{display:grid;grid-template-columns:52px repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.dl-grp:last-child{margin-bottom:0}
+.dl-grp > span{font-size:12px;color:var(--muted);align-self:center}
+.dl{display:flex;flex-direction:column;padding:5px 8px;border:1px solid var(--line);border-radius:9px;background:var(--card2);font-size:12px;line-height:1.5;min-width:0}
+.dl.wide{grid-column:span 3}
+.dl b{font-size:12.5px;display:flex;align-items:center;gap:6px;white-space:nowrap;color:var(--text);overflow:hidden}
+.dl b .bt-dot{width:8px;height:8px;opacity:.45}
+.dl > span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl em{font-style:normal;color:var(--dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl:hover{border-color:var(--line2)}
+.dl.on{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 15%,var(--card))}
+.dl.on b .bt-dot{opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(--sc) 30%,transparent)}
+.dl.on > span{color:var(--text);font-weight:600}
+.dl-bar{height:3px;border-radius:2px;background:var(--line);margin:3px 0 1px;overflow:hidden}
+.dl-bar i{display:block;height:100%;background:var(--sc);opacity:.8}
+.dn-item{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.6}
+.dn-item:first-child{padding-top:0}
+.dn-item:last-child{border-bottom:0}
+.dn-d{display:flex;gap:8px;font-size:12px;color:var(--muted)}
+.dn-d b{color:var(--text);font-family:var(--mono)}
+table.t.dash-t{font-size:12px}
+table.t.dash-t th,table.t.dash-t td{padding:5px 10px;white-space:nowrap}
+table.t.dash-t thead th{position:sticky;top:0;background:var(--card);z-index:2}
+table.t.dash-t tr.sig td{background:rgba(239,68,68,.08)}
+table.t.dash-t .dash-sig{color:#F87171;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.dm{display:grid;grid-template-columns:auto auto 1fr;gap:5px 12px;font-size:13px;align-items:baseline}
+.dm > span{color:var(--muted)}
+.dm > b{font-weight:600;text-align:right}
+.dm > em{font-style:normal;font-size:12px;color:var(--dim)}
+.dash-foot{padding:0 12px 10px;font-size:11px;color:var(--dim)}
+@media (max-width:1099px){
+  .dash{height:auto;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  .dash-warn{display:block;grid-column:1/-1;padding:8px 12px;border-radius:9px;background:rgba(245,158,11,.12);color:#FCD34D;font-size:13px}
+  .dash-warn a{text-decoration:underline;margin:0 2px}
+  .dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dp-main{height:560px}
+  .dp-side > .dp,#dpTable,#dpMargin{max-height:420px}
+}
+@media (max-width:900px){ .nav-tabs .tab-dash{display:none} }
+
+/* ---------- 儀表板「計分板」風格（2026-11-30 POC，只套在儀表板）：米白紙張底、粗黑框、實心偏移陰影、等寬字 ---------- */
+body[data-page="dash"]{
+  --bg:#F2EEE3; --card:#FFFDF7; --card2:#F7F3E8; --line:#111111; --line2:#111111;
+  --text:#111111; --muted:#5F5B52; --dim:#8D887C;
+  --up:#D62828; --down:#178A47; --up-bg:rgba(214,40,40,.10); --down-bg:rgba(23,138,71,.10);
+  --accent:#1D4ED8; --amber:#B7791F; --purple:#7E22CE;
+  --ink:#111111; --shadow:4px 4px 0 #111111;
+  font-family:var(--mono),'Noto Sans TC',sans-serif;
+  background:var(--bg);
+}
+body[data-page="dash"] b,body[data-page="dash"] strong{color:var(--ink)}
+body[data-page="dash"] .nav{background:var(--bg);backdrop-filter:none;border-bottom:2px solid var(--ink)}
+body[data-page="dash"] .brand{font-family:'Noto Sans TC',sans-serif;font-weight:900;letter-spacing:.02em}
+body[data-page="dash"] .brand-logo{background:var(--ink);color:var(--bg);border-radius:6px}
+body[data-page="dash"] .nav-tabs a{border:2px solid var(--ink);background:var(--card);color:var(--ink);border-radius:8px;font-family:var(--mono);font-weight:600}
+body[data-page="dash"] .nav-tabs a:hover{background:var(--card2)}
+body[data-page="dash"] .nav-tabs a.on{background:var(--ink);color:var(--card);border-color:var(--ink);box-shadow:none}
+body[data-page="dash"] .nav-tabs .cnt{background:var(--card2);color:var(--ink)}
+body[data-page="dash"] .tick em,body[data-page="dash"] .tick .tk-l{color:var(--muted)}
+body[data-page="dash"] .dash-kpis{gap:0;background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:var(--shadow)}
+body[data-page="dash"] .dash-kpis .kpi{background:transparent;border-right:1px dashed rgba(17,17,17,.35)}
+body[data-page="dash"] .dash-kpis .kpi:last-child{border-right:0}
+body[data-page="dash"] .dash-kpis .kpi > span{text-transform:uppercase;letter-spacing:.04em;font-size:11px}
+body[data-page="dash"] .dash-kpis .kpi b{font-weight:700;font-size:21px}
+body[data-page="dash"] .dash-kpis .kpi b.purple{color:var(--purple)}
+body[data-page="dash"] .dash-kpis .kpi-link{background:var(--ink)}
+body[data-page="dash"] .dash-kpis .kpi-link > span,body[data-page="dash"] .dash-kpis .kpi-link em{color:#CFC9BA}
+body[data-page="dash"] .dash-kpis .kpi-link b{color:var(--card);font-family:'Noto Sans TC',sans-serif;font-weight:900}
+body[data-page="dash"] .dash-kpis .kpi-link:hover{background:#2A2A2A}
+body[data-page="dash"] .dp{border:2px solid var(--ink);border-radius:10px;box-shadow:var(--shadow)}
+body[data-page="dash"] .dp-h{border-bottom:2px solid var(--ink);font-family:'Noto Sans TC',sans-serif;font-weight:900;font-size:14px;letter-spacing:.03em;padding:7px 12px}
+body[data-page="dash"] .dp-h em{font-family:var(--mono);font-weight:400;letter-spacing:0}
+body[data-page="dash"] .dp-h a{font-family:var(--mono);color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+body[data-page="dash"] .dc-leg{border-bottom:1px dashed rgba(17,17,17,.35);color:var(--muted)}
+body[data-page="dash"] .dc-stack{background:var(--ink);gap:2px}
+body[data-page="dash"] .dc-lab{background:var(--card);color:var(--ink);border:1px solid var(--ink);border-radius:4px;top:4px}
+body[data-page="dash"] .dc-rng{gap:0;border:2px solid var(--ink);border-radius:7px;overflow:hidden}
+body[data-page="dash"] .dc-rng button{border:0;border-right:1px solid var(--ink);border-radius:0;background:var(--card);color:var(--ink);font-weight:600;padding:1px 9px}
+body[data-page="dash"] .dc-rng button:last-child{border-right:0}
+body[data-page="dash"] .dc-rng button.on{background:var(--ink);color:var(--card)}
+body[data-page="dash"] .dl{border:2px solid var(--ink);border-radius:8px;background:var(--card)}
+body[data-page="dash"] .dl:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+body[data-page="dash"] .dl b{font-family:'Noto Sans TC',sans-serif;font-weight:900}
+body[data-page="dash"] .dl b .bt-dot{opacity:1;background:transparent;border:2px solid var(--sc)}
+body[data-page="dash"] .dl.on{background:color-mix(in srgb,var(--sc) 16%,var(--card));box-shadow:3px 3px 0 var(--sc)}
+body[data-page="dash"] .dl.on b .bt-dot{background:var(--sc);box-shadow:none}
+body[data-page="dash"] .dl.on > span{color:var(--ink)}
+body[data-page="dash"] .dl em{color:var(--muted)}
+body[data-page="dash"] .dl-bar{height:5px;background:transparent;border:1px solid var(--ink);border-radius:3px}
+body[data-page="dash"] .dl-bar i{opacity:1}
+body[data-page="dash"] .dl-grp > span{font-family:'Noto Sans TC',sans-serif;font-weight:900;color:var(--ink)}
+body[data-page="dash"] .dn-item{border-bottom:1px dashed rgba(17,17,17,.3)}
+body[data-page="dash"] .dn-d b{color:var(--ink)}
+body[data-page="dash"] .ntag{border-width:2px;border-radius:4px}
+body[data-page="dash"] table.t.dash-t th{color:var(--ink);font-weight:700;text-transform:uppercase;border-bottom:2px solid var(--ink);background:var(--card)}
+body[data-page="dash"] table.t.dash-t td{border-bottom:1px dashed rgba(17,17,17,.25)}
+body[data-page="dash"] table.t.dash-t td:nth-child(7),body[data-page="dash"] table.t.dash-t th:nth-child(7){background:var(--card2);font-weight:700}   /* BP 欄像記分板的合計欄 */
+body[data-page="dash"] table.t.dash-t tr.sig td{background:var(--up-bg)}
+body[data-page="dash"] table.t.dash-t .dash-sig{color:var(--up)}
+body[data-page="dash"] .pill.r{color:var(--up);border:2px solid var(--up);background:transparent;font-weight:700}
+body[data-page="dash"] .dm > b{color:var(--ink)}
+body[data-page="dash"] .dm > em .streak{border:1px solid currentColor}
+body[data-page="dash"] .dash-warn{background:#FFF3C4;color:var(--ink);border:2px solid var(--ink)}
+body[data-page="dash"] .zoom-tip{background:var(--ink);color:var(--card)}
+body[data-page="dash"] .dash-foot{color:var(--muted)}
+body[data-page="dash"] .zoom-on{outline:2px solid var(--ink)}
+/* 導覽列：儀表板v1／v2 兩個分頁在一般頁面只寫 v1、v2（滑鼠移上去仍有完整名稱） */
+.nav-tabs .tab-dash .lbl-long{display:none}   /* 一般頁面導覽列寬度上限 1120px，放不下完整名稱 */
+body[data-page="dash"] .nav-tabs .tab-dash .lbl-long{display:inline}
+@media (max-width:1200px){ .nav-tabs .cnt{display:none} }
