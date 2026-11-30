@@ -20,7 +20,7 @@
 .
 ├── index.html          # 主頁（Summary）
 ├── dashboard-v1.html   # 儀表板v1（電腦版分割畫面、計分板風格）
-├── dashboard-v2.html   # 儀表板v2（電腦版，左側選單分類：總覽／籌碼／訊號／事件紀錄／復盤／設定）
+├── dashboard-v2.html   # 儀表板v2（電腦版左側選單、手機版下方分頁；分類：總覽／籌碼／訊號／事件紀錄／復盤／設定）
 ├── chips.html          # 每日籌碼（讀 Google 試算表）
 ├── signals.html        # 訊號回測（讀 Google 試算表，即時計算）
 ├── topics.html         # 搜尋與主題索引
