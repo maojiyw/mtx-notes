@@ -35,7 +35,8 @@ const RANGES=[['3M',90],['6M',182],['1Y',365],['3Y',1095],['全部',0]], RSEG=RA
 const PREF_KEY='mtx-v2-prefs';
 const prefs=Object.assign({theme:'dark',range:'1Y'},(()=>{ try{ return JSON.parse(localStorage.getItem(PREF_KEY))||{}; }catch(e){ return {}; } })());
 const savePrefs=()=>{ try{ localStorage.setItem(PREF_KEY,JSON.stringify(prefs)); }catch(e){} };
-const applyTheme=()=>{ document.documentElement.dataset.theme=prefs.theme; };
+// 手機瀏覽器的網址列／狀態列顏色（theme-color）跟著主題，和上方標題列（--side）同色
+const applyTheme=()=>{ document.documentElement.dataset.theme=prefs.theme; const m=document.querySelector('meta[name="theme-color"]'); if(m) m.content=cv('--side')||'#0F1316'; };
 
 /* ---------- 狀態 ---------- */
 const ST={d:null, M:null, L:null, lights:null, bt:null, events:null, charts:[], ros:[], area:null, log:{types:null, light:'all', q:'', period:'1Y', limit:300},
@@ -574,8 +575,10 @@ function palRender(){
 function palGo(i){ const x=palItems[i]; if(!x) return; closePal(); if(x.act) x.act(); else if(x.href.startsWith('#')) location.hash=x.href; else location.href=x.href; }
 function openPal(){
   const p=$('#pal'); p.hidden=false;
-  p.innerHTML=`<div class="v2-pal-box" role="dialog" aria-label="搜尋面板"><input id="palQ" placeholder="跳到分類、指標、燈號、復盤，或輸入日期（11/24）…" autocomplete="off"><div class="v2-pal-l" id="palL"></div>
+  // 手機版：面板占滿整個畫面，輸入框右邊多一個「取消」（沒有 Esc 鍵）；placeholder 改短
+  p.innerHTML=`<div class="v2-pal-box" role="dialog" aria-label="搜尋面板"><div class="v2-pal-in"><input id="palQ" type="search" enterkeyhint="go" placeholder="${isM()?'指標、燈號、復盤或日期（11/24）':'跳到分類、指標、燈號、復盤，或輸入日期（11/24）…'}" autocomplete="off"><button type="button" class="v2-pal-x" id="palX">取消</button></div><div class="v2-pal-l" id="palL"></div>
     <div class="v2-pal-f"><span><kbd>↑</kbd><kbd>↓</kbd> 選擇</span><span><kbd>Enter</kbd> 開啟</span><span><kbd>Esc</kbd> 關閉</span></div></div>`;
+  $('#palX').onclick=closePal;
   palSel=0; palRender(); const q=$('#palQ'); q.focus();
   q.oninput=()=>{ palSel=0; palRender(); };
   q.onkeydown=e=>{
