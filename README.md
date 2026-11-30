@@ -19,6 +19,8 @@
 ```
 .
 ├── index.html          # 主頁（Summary）
+├── dashboard-v1.html   # 儀表板v1（電腦版分割畫面、計分板風格）
+├── dashboard-v2.html   # 儀表板v2（電腦版，左側選單分類：總覽／籌碼／訊號／事件紀錄／復盤／設定）
 ├── chips.html          # 每日籌碼（讀 Google 試算表）
 ├── signals.html        # 訊號回測（讀 Google 試算表，即時計算）
 ├── topics.html         # 搜尋與主題索引
@@ -31,6 +33,8 @@
 │   ├── sheet.js        # 讀取並解析每日籌碼試算表
 │   ├── backtest.js     # 訊號回測計算引擎（沿用 backtest.py 的邏輯）
 │   ├── app.js          # 頁面渲染（主頁與復盤頁共用）
+│   ├── dash2.js        # 儀表板v2 的程式（共用 app.js 匯出的 window.MTXUI）
+│   ├── dash2.css       # 儀表板v2 的樣式
 │   └── style.css       # 樣式（深色主題、紅漲綠跌、RWD）
 ├── scripts/
 │   └── margin-sheet.gs # 信用交易試算表的自動更新程式（Google Apps Script，貼在試算表裡執行）
