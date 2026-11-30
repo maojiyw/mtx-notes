@@ -282,14 +282,60 @@ html[data-theme="paper"] .v2-pal-box{box-shadow:6px 6px 0 #111}
 .v2-pal-i.on b{color:var(--acc)}
 .v2-pal-f{display:flex;gap:16px;padding:7px 14px;border-top:var(--bw) solid var(--line);font-size:11.5px;color:var(--dim)}
 .v2-pal-f kbd{margin-right:3px}
-/* 窄螢幕 */
-.v2-narrow{display:none}
+/* ---------- 手機版（視窗寬 1099px 以下；dash2.js 的 MQ 同一個斷點）----------
+   左側選單 → 上方標題列＋下方五個分頁（設定在標題列右邊）；整頁一起捲動（不用固定高度，iOS 網址列才會自動收起）；
+   清單與詳細拆成兩層：#/chips 只顯示清單（#view 沒有 m-det），#/chips/bp 只顯示詳細（#view.m-det）。 */
+.v2-top,.v2-tabs,.v2-m-only{display:none}
 @media (max-width:1099px){
-  body[data-page="dash2"]{overflow:auto}
-  .v2{display:none}
-  .v2-narrow{display:block;margin:40px 20px;padding:14px 16px;border-radius:10px;background:rgba(245,158,11,.12);color:#FCD34D;font-size:14px}
-  .v2-narrow a{text-decoration:underline;margin:0 2px}
+  body[data-page="dash2"]{overflow:visible;font-size:14px}
+  .v2{display:block;height:auto}
+  .v2-side{display:none}
+  .v2-m-only{display:flex}
+  .v2-top{display:flex;align-items:center;gap:6px;position:sticky;top:0;z-index:30;height:calc(52px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(6px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:var(--side);border-bottom:var(--bw) solid var(--line)}
+  .v2-top .v2-logo{flex:none;text-decoration:none}
+  .v2-top-t{font-size:16px;font-weight:640;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .v2-top-idx{margin-left:auto;display:flex;align-items:baseline;gap:5px;font-size:13px;font-weight:600;white-space:nowrap}
+  .v2-top-idx em{font-style:normal;font-size:11.5px;font-weight:500}
+  .v2-top-btn{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:var(--rc);border:0;background:transparent;color:var(--ink2);cursor:pointer;padding:0}
+  .v2-top-btn.on,.v2-top-btn:active{color:var(--acc)}
+  .v2-top-btn.v2-back{margin-left:-8px;color:var(--text)}
+  .v2-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--side);border-top:var(--bw) solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .v2-tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;font-size:11px;color:var(--muted);position:relative}
+  .v2-tabs a .v2-ico{display:grid;place-items:center;color:var(--ink2)}
+  .v2-tabs a.on,.v2-tabs a.on .v2-ico{color:var(--acc)}
+  .v2-tabs a.on::before{content:'';position:absolute;top:0;left:30%;right:30%;height:2px;background:var(--acc)}
+  .v2-main{display:block;overflow:visible;max-width:820px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right)) calc(72px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  /* 分類標題（h1）已經在上方標題列；詳細層連說明都不顯示，只留詳細本身 */
+  .v2-head{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:12px}
+  .v2-head h1{display:none}
+  .v2-head-r{justify-content:flex-start}
+  .v2-head-r .v2-btn{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  #view.m-det > .v2-head{display:none}
+  /* 總覽：KPI 兩欄（平板四欄），下面三塊往下疊：今日燈號 → 最近事件 → 今天在歷史的位置 */
+  .v2-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .v2-kpi > b{font-size:22px}
+  .v2-cols{display:flex;flex-direction:column;flex:none}
+  .v2-cols > .v2-card:nth-child(2){order:1}
+  .v2-cols .v2-cb{overflow:visible}
+  .v2-li,.v2-pos{min-height:38px}
+  .v2-feed a{min-height:38px}
+  /* 清單與詳細：兩層 */
+  .v2-md,.v2-md-log{display:block}
+  .v2-lp,.v2-det{overflow:visible}
+  #view.m-det .v2-lp,#view:not(.m-det) .v2-det{display:none}
+  .v2-list{overflow:visible}
+  .v2-md-log .v2-list{overflow-x:auto}   /* 事件表先左右滑（第二階段改成卡片） */
+  .v2-item{padding:10px 8px;min-height:48px}
+  .v2-det{padding:12px 14px 16px}
+  .v2-dh{flex-wrap:wrap}
+  /* 設定 */
+  .v2-set{grid-template-columns:minmax(0,1fr)}
+  .v2-subnav{display:none}
+  .v2-opts{grid-template-columns:minmax(0,1fr)}
+  .v2-links-m{display:flex;flex-wrap:wrap;gap:8px 16px;padding:12px 14px;font-size:14px}
+  .v2-links-m a{color:var(--acc)}
 }
+@media (min-width:760px) and (max-width:1099px){ .v2-kpis{grid-template-columns:repeat(4,minmax(0,1fr))} }
 
 /* ---------- Keyspace 細節：選中＝surface-selected、輸入框＝surface-sunken、標籤字距、數字字重 ---------- */
 .v2-logo{background:var(--acc-bg);border:1px solid color-mix(in srgb,var(--acc) 55%,transparent);color:var(--acc);border-radius:var(--rc)}

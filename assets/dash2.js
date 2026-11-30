@@ -38,7 +38,8 @@ const savePrefs=()=>{ try{ localStorage.setItem(PREF_KEY,JSON.stringify(prefs));
 const applyTheme=()=>{ document.documentElement.dataset.theme=prefs.theme; };
 
 /* ---------- 狀態 ---------- */
-const ST={d:null, M:null, L:null, lights:null, bt:null, events:null, charts:[], ros:[], area:null, log:{types:null, light:'all', q:'', period:'1Y', limit:300}};
+const ST={d:null, M:null, L:null, lights:null, bt:null, events:null, charts:[], ros:[], area:null, log:{types:null, light:'all', q:'', period:'1Y', limit:300},
+  curA:{}, scrollMem:{}, lastKey:null, nav:0};   // 手機版：各分類上次看的項目、各頁捲動位置、在儀表板裡換過幾次頁（決定「‹」用瀏覽紀錄返回）
 
 /* ---------- 籌碼指標 ----------
    k：試算表欄位（m_ 開頭＝信用交易試算表）；sc：換單位（選擇權金額千元 ×1e-5 ＝ 億）；sg：正負有意義（紅正綠負）；thr：畫 BP紅燈門檻 */
@@ -191,8 +192,22 @@ function sidebar(){
       <div class="v2-links"><a href="index.html">主頁</a><a href="chips.html">每日籌碼</a><a href="signals.html">訊號回測</a><a href="dashboard-v1.html">儀表板v1</a></div>
     </div>`;
   $('#palBtn').onclick=openPal;
+  // 手機版（視窗寬 1099px 以下）：左側選單改成下方固定的五個分頁；設定放在上方標題列右邊
+  $('#tabs').innerHTML=AREAS.filter(([k])=>k!=='settings').map(([k,t,,ic])=>`<a href="#/${k}" data-a="${k}"><i class="v2-ico">${ic}</i><span>${k==='log'?'事件':t}</span></a>`).join('');
 }
-const markNav=a=>$$('.v2-nav a').forEach(x=>x.classList.toggle('on',x.dataset.a===a));
+/* 手機版上方標題列：清單層顯示分類名稱；詳細層左邊多一個「‹」回上一頁（在儀表板裡點進來的照瀏覽紀錄返回，直接開網址的回到分類清單） */
+const ICO_SEARCH=svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'), ICO_BACK=svg('<path d="m14.5 5-7 7 7 7"/>');
+function topbar(area,det){
+  const L=ST.L, A=AREAS.find(x=>x[0]===area);
+  $('#top').innerHTML=`${det?`<a class="v2-top-btn v2-back" id="back" href="#/${area}" aria-label="返回" title="返回">${ICO_BACK}</a>`:`<a class="v2-logo" href="#/overview" aria-label="總覽">MTX</a>`}
+    <b class="v2-top-t">${A[1]}</b>
+    ${L?`<span class="v2-top-idx num ${cls(L.chg)}">${fmt(L.idx,0)}<em>${L.pct==null?'':sign(L.pct)+L.pct.toFixed(2)+'%'}</em></span>`:''}
+    <button type="button" class="v2-top-btn" id="topPal" aria-label="搜尋、跳到…" title="搜尋、跳到…">${ICO_SEARCH}</button>
+    <a class="v2-top-btn${area==='settings'?' on':''}" href="#/settings" aria-label="設定" title="設定">${AREAS[5][3]}</a>`;
+  $('#topPal').onclick=openPal;
+  const b=$('#back'); if(b) b.onclick=e=>{ if(ST.nav>0){ e.preventDefault(); history.back(); } };
+}
+const markNav=a=>$$('.v2-nav a, .v2-tabs a').forEach(x=>x.classList.toggle('on',x.dataset.a===a));
 const head=(t,sub,right='')=>`<header class="v2-head"><div><h1>${t}</h1>${sub?`<p>${sub}</p>`:''}</div>${right?`<div class="v2-head-r">${right}</div>`:''}</header>`;
 
 /* =====================================================================
@@ -244,8 +259,9 @@ function vOverview(){
     </section>`;
   // 總覽上的項目（8 張卡片、今日燈號、今天在歷史的位置、最近事件）：點一下開懸浮視窗（只顯示該頁右邊的詳細）
   // 區塊標題旁的「訊號 →」「籌碼 →」「看全部 →」仍直接換頁；按住 Ctrl／⌘／Shift 或中鍵仍照連結開啟
+  // 手機版不開懸浮視窗，直接進該項目的詳細頁（左上「‹」回到總覽原本的位置）
   $$('.v2-kpis .v2-kpi, .v2-cols .v2-li, .v2-cols .v2-pos, .v2-cols .v2-feed a').forEach(a=>a.addEventListener('click',e=>{
-    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0) return;
+    if(isM()||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0) return;
     e.preventDefault(); openPop(a.getAttribute('href'),a);
   }));
 }
@@ -364,7 +380,7 @@ function detailSignal(id){
   const apply=stackCharts($('#cs'),[{label:`加權指數・${hiK?'▼':'▲'}＝訊號首日`,type:'area',data:idxData(),dp:0,
     markers:mk.map(t=>({time:t,position:hiK?'aboveBar':'belowBar',color:sigColor(id),shape:hiK?'arrowDown':'arrowUp'}))}]);
   bindRange(el,apply);
-  if(!ST.bt) setTimeout(()=>{ runBT(); if(ST.pop) { if(ST.pop.a==='signals'&&ST.pop.id===id) detailSignal(id); } else if(ST.area==='signals'){ $('#lp').innerHTML=listSignals(); markList(id); detailSignal(id); } },30);
+  if(!ST.bt) setTimeout(()=>{ runBT(); if(ST.pop) { if(ST.pop.a==='signals'&&ST.pop.id===id) detailSignal(id); } else if(ST.area==='signals'){ $('#lp').innerHTML=listSignals(); markList(id); if(!isM()||$('#view').classList.contains('m-det')) detailSignal(id); } },30);   // 手機已回到清單層就不畫詳細
 }
 function runBT(){ if(!ST.bt){ try{ ST.bt=BT.run(ST.d,null,ST.M); }catch(e){ ST.bt={signals:[]}; } } return ST.bt; }
 
@@ -467,6 +483,7 @@ function vSettings(){
         <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>在清單裡上下移動</dd>
         <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>事件紀錄：前一個／後一個交易日</dd>
         <dt><kbd>Esc</kbd></dt><dd>關閉搜尋面板、離開輸入框</dd></dl></div></section>
+      <section class="v2-card v2-m-only"><div class="v2-ch"><b>其他頁面</b></div><div class="v2-cb v2-links v2-links-m"><a href="index.html">主頁</a><a href="chips.html">每日籌碼</a><a href="signals.html">訊號回測</a><a href="topics.html">搜尋與主題</a><a href="dashboard-v1.html">儀表板v1</a></div></section>
       <section class="v2-card danger" id="set-reset"><div class="v2-ch"><b>重設</b></div><div class="v2-cb"><p class="v2-note">把主題、預設區間恢復成預設值。</p><button type="button" class="v2-btn danger" id="resetPrefs">重設偏好</button></div></section>
     </div></div>`;
   $$('input[name="theme"]').forEach(x=>x.onchange=()=>{ prefs.theme=x.value; savePrefs(); applyTheme(); vSettings(); });
@@ -484,7 +501,8 @@ const MD={
   log:{list:listLog, detail:detailLog, first:()=>ST.L.date, title:'事件紀錄', sub:()=>`亮燈、熄燈、強烈落底、復盤、短評，共 ${fmt(buildEvents().length,0)} 筆・點一下看那天的籌碼快照`},
   reviews:{list:listReviews, detail:detailReview, first:()=>D.reviews[0].id, title:'復盤', sub:()=>`共 ${D.reviews.length} 篇・部位一律寫倍數`}
 };
-function markList(k){ const it=$$('#list .v2-item'); it.forEach(x=>x.classList.toggle('on',x.dataset.k===k)); const a=it.find(x=>x.dataset.k===k); if(a) a.scrollIntoView({block:'nearest'}); }
+// 手機版整頁一起捲動，不把選中的項目捲進畫面（捲動位置由 render 還原）
+function markList(k){ const it=$$('#list .v2-item'); it.forEach(x=>x.classList.toggle('on',x.dataset.k===k)); const a=it.find(x=>x.dataset.k===k); if(a&&!isM()) a.scrollIntoView({block:'nearest'}); }
 function bindList(area){
   if(area==='chips'){ const q=$('#chipQ'); q.oninput=()=>{ ST.chipQ=q.value; const pos=q.selectionStart; $('#lp').innerHTML=listChips(); bindList('chips'); const nq=$('#chipQ'); nq.focus(); nq.setSelectionRange(pos,pos); markList(ST.cur); }; }
   if(area==='log'){
@@ -497,19 +515,26 @@ function bindList(area){
     $$('#list tr.v2-item').forEach(tr=>tr.onclick=()=>{ location.hash=tr.dataset.href; });
   }
 }
+/* 手機版（視窗寬 1099px 以下，dash2.css 同一個斷點）：清單與詳細拆成兩層——#/chips 只顯示清單，#/chips/bp 只顯示詳細；
+   整頁一起捲動，離開清單或總覽時記住捲動位置，回來時還原 */
+const MQ=matchMedia('(max-width:1099px)'), isM=()=>MQ.matches;
 function render(){
   const h=location.hash.replace(/^#\/?/,''), [a0,...rest]=h.split('/');
   const area=AREAS.some(x=>x[0]===a0)?a0:'overview', id=decodeURIComponent(rest.join('/'))||null;
+  const mob=isM(), V=MD[area], det=mob&&!!V&&!!id, key=area+'/'+(det?id:'');
+  if(mob&&ST.lastKey) ST.scrollMem[ST.lastKey]=window.scrollY;
   closePop(); killCharts(); markNav(area);   // 換頁時先關掉懸浮視窗
   document.title=`${AREAS.find(x=>x[0]===area)[1]}｜儀表板v2｜MTX 復盤筆記`;
-  const V=MD[area];
-  if(!V){ ST.area=area; if(area==='overview') vOverview(); else vSettings(); $('#view').scrollTop=0; return; }
-  const k=id||V.first();
+  topbar(area,det); $('#view').classList.toggle('m-det',det);
+  const done=()=>{ ST.lastKey=key; if(mob) window.scrollTo({top:det?0:(ST.scrollMem[key]||0),behavior:'instant'}); };   // style.css 設了 scroll-behavior:smooth，還原位置要直接跳過去
+  if(!V){ ST.area=area; if(area==='overview') vOverview(); else vSettings(); $('#view').scrollTop=0; done(); return; }
   if(ST.area!==area){   // 換分類才重畫清單（同一分類只換右邊，清單捲動位置不變）
     $('#view').innerHTML=head(V.title,V.sub())+`<div class="v2-md v2-md-${area}"><section class="v2-lp" id="lp">${V.list()}</section><section class="v2-det" id="det"></section></div>`;
     bindList(area); ST.area=area;
   }
-  ST.cur=k; markList(k); V.detail(k); $('#det').scrollTop=0;
+  if(mob&&!id){ markList(ST.curA[area]); done(); return; }   // 手機清單層：標出上次看的項目，不畫詳細
+  const k=id||V.first();
+  ST.cur=ST.curA[area]=k; markList(k); V.detail(k); $('#det').scrollTop=0; done();
 }
 
 /* =====================================================================
@@ -591,10 +616,13 @@ document.addEventListener('keydown',e=>{
 /* ---------- 啟動 ---------- */
 applyTheme();
 sidebar();
+{ const a=(location.hash.match(/^#\/?([a-z]+)/)||[])[1]; topbar(AREAS.some(x=>x[0]===a)?a:'overview',false); }   // 讀資料前先放上手機版標題列
+if('scrollRestoration' in history) history.scrollRestoration='manual';   // 捲動位置由 render 自己還原
 Promise.all([S.load(), U.loadMargin().catch(()=>null)]).then(([d,M])=>{
   ST.d=d; ST.M=M; ST.L=d.rows[d.rows.length-1]; ST.lights=U.dashLights(d);
   sidebar(); render();
-  window.addEventListener('hashchange',render);
+  window.addEventListener('hashchange',()=>{ ST.nav++; render(); });
+  MQ.addEventListener('change',()=>{ ST.area=null; render(); });   // 電腦版與手機版互換（轉向、調整視窗）：重畫版面
   window.__v2=ST;   // 方便在主控台檢查
 }).catch(e=>{ $('#view').innerHTML=`<p class="v2-empty">暫時讀不到每日籌碼試算表（${esc(e.message)}），請稍後重新整理。</p>`; });
 })();
