@@ -1,5 +1,5 @@
 /* =====================================================================
-   儀表板v2（dashboard-v2.html；2026-11-30 起，POC）
+   儀表板v2（網站首頁 index.html；2026-11-30 起。原本的 dashboard-v2.html 只剩轉址）
    參考 Keyspace 的分類方式：左側選單分成 總覽／籌碼／訊號／事件紀錄／復盤／設定，
    籌碼、訊號、事件紀錄、復盤都是「左邊清單、右邊詳細」；Ctrl+K 搜尋面板可以跳到任何指標、燈號、復盤或日期。
    網址記住目前位置（#/chips/bp、#/signals/bcy、#/log/2026-11-24、#/reviews/20261127）。
@@ -188,13 +188,13 @@ function bindRange(root,apply){ $$('.v2-seg[data-seg="range"] button',root).forE
 function sidebar(){
   const L=ST.L;
   $('#side').innerHTML=`
-    <div class="v2-brand"><a href="index.html" class="v2-logo" title="回主頁">MTX</a><b>復盤筆記</b><span class="v2-tag">儀表板v2</span></div>
+    <div class="v2-brand"><a href="#/overview" class="v2-logo" title="總覽">MTX</a><b>復盤筆記</b><span class="v2-tag">儀表板v2</span></div>
     <div class="v2-src"><span>加權指數</span><b class="num ${L?cls(L.chg):''}">${L?fmt(L.idx):'—'}</b><em class="num ${L?cls(L.chg):''}">${L&&L.pct!=null?sign(L.pct)+L.pct.toFixed(2)+'%':''}</em></div>
     <nav class="v2-nav">${AREAS.map(([k,t,s,ic],i)=>`<a href="#/${k}" data-a="${k}"><i class="v2-ico">${ic}</i><span><b>${t}</b><em>${s}</em></span><kbd>${i+1}</kbd></a>`).join('')}</nav>
     <div class="v2-foot">
       <div class="v2-status"><i class="live"></i><span>${L?`資料更新至 ${ymd(L.date)}（${weekday(L.date)}）`:'讀取中…'}</span></div>
       <button type="button" class="v2-search" id="palBtn"><span>⌕ 搜尋、跳到…</span><kbd>Ctrl K</kbd></button>
-      <div class="v2-links"><a href="index.html">主頁</a><a href="chips.html">每日籌碼</a><a href="signals.html">訊號回測</a><a href="dashboard-v1.html">儀表板v1</a></div>
+      <div class="v2-links"><a href="home.html">原主頁</a><a href="chips.html">每日籌碼</a><a href="signals.html">訊號回測</a><a href="dashboard-v1.html">儀表板v1</a></div>
     </div>`;
   $('#palBtn').onclick=openPal;
   // 手機版（視窗寬 1099px 以下）：左側選單改成下方固定的五個分頁；設定放在上方標題列右邊
@@ -488,7 +488,7 @@ function vSettings(){
         <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>在清單裡上下移動</dd>
         <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>事件紀錄：前一個／後一個交易日</dd>
         <dt><kbd>Esc</kbd></dt><dd>關閉搜尋面板、離開輸入框</dd></dl></div></section>
-      <section class="v2-card v2-m-only"><div class="v2-ch"><b>其他頁面</b></div><div class="v2-cb v2-links v2-links-m"><a href="index.html">主頁</a><a href="chips.html">每日籌碼</a><a href="signals.html">訊號回測</a><a href="topics.html">搜尋與主題</a><a href="dashboard-v1.html">儀表板v1</a></div></section>
+      <section class="v2-card v2-m-only"><div class="v2-ch"><b>其他頁面</b></div><div class="v2-cb v2-links v2-links-m"><a href="home.html">原主頁</a><a href="chips.html">每日籌碼</a><a href="signals.html">訊號回測</a><a href="topics.html">搜尋與主題</a><a href="dashboard-v1.html">儀表板v1</a></div></section>
       <section class="v2-card danger" id="set-reset"><div class="v2-ch"><b>重設</b></div><div class="v2-cb"><p class="v2-note">把主題、預設區間恢復成預設值。</p><button type="button" class="v2-btn danger" id="resetPrefs">重設偏好</button></div></section>
     </div></div>`;
   $$('input[name="theme"]').forEach(x=>x.onchange=()=>{ prefs.theme=x.value; savePrefs(); applyTheme(); vSettings(); });
@@ -529,7 +529,7 @@ function render(){
   const mob=isM(), V=MD[area], det=mob&&!!V&&!!id, key=area+'/'+(det?id:'');
   if(mob&&ST.lastKey) ST.scrollMem[ST.lastKey]=window.scrollY;
   closePop(); killCharts(); markNav(area);   // 換頁時先關掉懸浮視窗
-  document.title=`${AREAS.find(x=>x[0]===area)[1]}｜儀表板v2｜MTX 復盤筆記`;
+  document.title=`${AREAS.find(x=>x[0]===area)[1]}｜MTX 復盤筆記`;
   topbar(area,det); $('#view').classList.toggle('m-det',det);
   const done=()=>{ ST.lastKey=key; if(mob) window.scrollTo({top:det?0:(ST.scrollMem[key]||0),behavior:'instant'}); };   // style.css 設了 scroll-behavior:smooth，還原位置要直接跳過去
   if(!V){ ST.area=area; if(area==='overview') vOverview(); else vSettings(); $('#view').scrollTop=0; done(); return; }
@@ -553,7 +553,7 @@ function palAll(){
   sigGroups().forEach(([g,ids])=>ids.forEach(id=>it.push({g:'燈號',label:sigName(id),hint:g,href:'#/signals/'+id})));
   D.reviews.forEach(r=>it.push({g:'復盤',label:r.title,hint:ymd(r.date),href:'#/reviews/'+r.id}));
   THEMES.filter(([v])=>v!==prefs.theme).forEach(([v,t,s])=>it.push({g:'動作',label:`切換主題：${t}`,hint:s,act:()=>{ prefs.theme=v; savePrefs(); applyTheme(); ST.area=null; render(); }}));
-  [['主頁','index.html'],['每日籌碼頁','chips.html'],['訊號回測頁','signals.html'],['搜尋與主題頁','topics.html'],['儀表板v1','dashboard-v1.html']].forEach(([l,u])=>it.push({g:'開啟頁面',label:l,hint:u,href:u}));
+  [['原主頁','home.html'],['每日籌碼頁','chips.html'],['訊號回測頁','signals.html'],['搜尋與主題頁','topics.html'],['儀表板v1','dashboard-v1.html']].forEach(([l,u])=>it.push({g:'開啟頁面',label:l,hint:u,href:u}));
   return it;
 }
 function palDate(q){
