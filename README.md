@@ -37,9 +37,13 @@
 │   ├── app.js          # 頁面渲染（主頁與復盤頁共用）
 │   ├── dash2.js        # 儀表板v2 的程式（共用 app.js 匯出的 window.MTXUI）
 │   ├── dash2.css       # 儀表板v2 的樣式
+│   ├── icon.svg        # 網站圖示（瀏覽器分頁）；apple-touch-icon.png 是手機加到主畫面的圖示
+│   ├── og/             # 分享縮圖（LINE、Messenger、Teams 貼連結時的預覽圖），由 scripts/make-og.ps1 產生
 │   └── style.css       # 樣式（深色主題、紅漲綠跌、RWD）
 ├── scripts/
-│   └── margin-sheet.gs # 信用交易試算表的自動更新程式（Google Apps Script，貼在試算表裡執行）
+│   ├── margin-sheet.gs # 信用交易試算表的自動更新程式（Google Apps Script，貼在試算表裡執行）
+│   ├── og.html         # 分享縮圖的範本（1200×630，配色同儀表板v2）
+│   └── make-og.ps1     # 用無頭 Edge 把 og.html 截圖成 assets/og/*.jpg
 ├── worker/
 │   └── taiex.js        # Cloudflare Worker：轉發證交所即時大盤指數
 └── notes-pdf/          # 每週復盤原始 PDF
@@ -69,6 +73,8 @@ python -m http.server 8765
 4. 複製 `reviews/` 底下任一 HTML，改成新的檔名，並修改：
    - `<body data-id="YYYYMMDD">`
    - `<title>`、`og:title`、`og:description`（分享連結時的預覽文字）
+   - `og:image`、`og:image:alt`：圖檔改成新的 `assets/og/YYYYMMDD.jpg`、alt 與 `og:title` 相同
+5. 在 repo 根目錄執行 `.\scripts\make-og.ps1`，產生這篇的分享縮圖（只會產生還沒有的圖；需要網路下載字型）。
 
 主頁列表、上一週／下一週導覽會自動更新。
 
