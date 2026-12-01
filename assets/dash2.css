@@ -506,3 +506,20 @@ html[data-theme="paper"] .v2-pop-box{box-shadow:6px 6px 0 #111}
   .v2-kpi:active,.v2-item:active,.v2-li:active,.v2-pos:active,.v2-feed a:active,.v2-pal-i:active{background:var(--hover)}
   .v2-tabs a:active .v2-ico,.v2-top-btn:active{color:var(--acc)}
 }
+
+/* ---------- 捲軸（2026-12-01）：細、圓角、沒有上下箭頭、軌道透明；顏色接近框線，滑鼠移上去才變亮 ----------
+   只套在有滑鼠的裝置；手機、平板維持系統的浮動捲軸。
+   Chrome／Edge／Safari 用 ::-webkit-scrollbar；Firefox 不支援，改用 scrollbar-width／scrollbar-color（只能調粗細與顏色） */
+body[data-page="dash2"]{ --sb:#30363B; --sb-h:#4D5459; }
+html[data-theme="light"] body[data-page="dash2"]{ --sb:#C0C5C9; --sb-h:#999FA4; }
+html[data-theme="paper"] body[data-page="dash2"]{ --sb:#C9C2B1; --sb-h:#8D887C; }
+@media (hover:hover) and (pointer:fine){
+  body[data-page="dash2"] ::-webkit-scrollbar{width:10px;height:10px}
+  body[data-page="dash2"] ::-webkit-scrollbar-track,body[data-page="dash2"] ::-webkit-scrollbar-corner{background:transparent}
+  body[data-page="dash2"] ::-webkit-scrollbar-thumb{background:var(--sb);background-clip:padding-box;border:3px solid transparent;border-radius:999px;min-height:40px}
+  body[data-page="dash2"] ::-webkit-scrollbar-thumb:hover{background-color:var(--sb-h)}
+  body[data-page="dash2"] ::-webkit-scrollbar-button{display:none;width:0;height:0}
+  @supports not selector(::-webkit-scrollbar){
+    body[data-page="dash2"] *{scrollbar-width:thin;scrollbar-color:var(--sb) transparent}
+  }
+}
