@@ -42,8 +42,18 @@
    - 每日籌碼頁的成交金額來自試算表（HiStock），比 `FMTQIK` 少約 4～6%，以試算表為準、不必對齊；差距來自盤後定價與零股交易、鉅額交易、金融商品納入範圍不同。
 3. 當日開高低與成交金額查新聞；`daily` 若缺該週收盤，用證交所 `FMTQIK` 月資料補（`https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=YYYYMM01&response=json`）。
 4. 視需要補 `campaign.timeline`／`events`、`tables`、`glossary`。
-5. 複製一個 `reviews/*.html` 改檔名、`data-id`、title、og。更新 README 篇數（不需要改其他 HTML）。
-6. 本機預覽檢查，再依要求 commit／PR。
+5. 複製一個 `reviews/*.html` 改檔名、`data-id`、title、og（`og:image` 的檔名改成新的 `YYYYMMDD.jpg`、`og:image:alt` 同 `og:title`）。更新 README 篇數（不需要改其他 HTML）。
+6. 執行 `.\scripts\make-og.ps1` 產生這篇的分享縮圖 `assets/og/YYYYMMDD.jpg`（見「分享縮圖與網站圖示」），看一下圖再一起 commit。
+7. 本機預覽檢查，再依要求 commit／PR。
+
+## 分享縮圖與網站圖示（2026-12-01）
+
+- 每頁都有 `og:image`（LINE、Messenger、Teams 貼連結時的預覽圖）：1200×630 JPEG，放在 `assets/og/`。首頁、原主頁、儀表板v1 用 `site.jpg`，每日籌碼、訊號回測、搜尋與主題各有一張，**每篇復盤一張**（`<id>.jpg`：日期、標題、加權收盤、漲跌、部位與動作、到復盤日為止約 5 個月的走勢，期間標成淡色區塊）。
+- `og:image` 一定寫**完整網址**（`https://maojiyw.github.io/mtx-notes/assets/og/…`），相對路徑很多通訊軟體讀不到；網站換網址時要一起改。不加 `og:url`（複製復盤頁忘了改會讓 Facebook 把新文章當成舊文章）。
+- 圖由 `scripts/og.html`（範本，配色同儀表板v2 深色）經 `scripts/make-og.ps1` 用無頭 Edge（沒有就用 Chrome）截圖產生，存成 JPEG 品質 90（約 80～100 KB；PNG 要 250 KB 左右、看起來沒有差別）。不加參數只產生還沒有的圖，`-Id` 重做指定復盤，`-All` 全部重做（改了範本之後）；字型從網路下載，執行時要有網路。不依賴 Python／Node。
+- 復盤縮圖的漲跌：`week` 從週一開始、7 天以內寫「週漲跌」，其他（跨好幾週、週五到週三…）寫「期間漲跌」；算法＝復盤日收盤 ÷ `week` 開始前一個交易日收盤。動作照 `act`：加碼紅、減碼綠、維持灰。
+- 通訊軟體會快取預覽：已經貼過的連結要重新抓才會出現新圖（LINE 用 Page Poker `https://poker.line.naver.jp/`，Facebook／Messenger 用分享偵錯工具 `https://developers.facebook.com/tools/debug/` 按「再次抓取」；Teams 沒有工具，通常一兩天後更新，急的話網址加 `?v=2` 這類參數就會當成新連結）。
+- 網站圖示 `assets/icon.svg`（三根紅綠 K 棒，紅漲綠跌）＋`assets/apple-touch-icon.png`（180×180，手機加到主畫面，由同一支腳本產生）。新增頁面時 `<head>` 要一起加 `og:image` 那組 meta 與兩個圖示的 `<link>`（照既有頁面複製）。
 
 ## 訊號回測頁（signals.html）
 
