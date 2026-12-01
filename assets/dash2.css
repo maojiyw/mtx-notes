@@ -152,6 +152,19 @@ html[data-theme="paper"] .v2-cap{background:transparent;border:1px solid var(--l
 .v2-bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 html[data-theme="paper"] .v2-bar{background:transparent;border:1px solid var(--line);height:8px}
 .v2-bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+/* 歷史位置前 10% 以內（dash2.js 的 posBar）：紅色＋深色斜線往右流動，越前面流得越快（--spd）；
+   外面一圈紅色光暈，另有一道亮光每 2.6 秒從左掃到右 */
+.v2-bar:has(i.hot){overflow:visible}
+.v2-bar i.hot{position:relative;background-color:var(--up);
+  background-image:linear-gradient(-45deg,rgba(0,0,0,.42) 25%,transparent 25%,transparent 50%,rgba(0,0,0,.42) 50%,rgba(0,0,0,.42) 75%,transparent 75%,transparent);
+  background-size:10px 10px;animation:v2-flow var(--spd,1s) linear infinite;
+  box-shadow:0 0 8px rgba(253,115,109,.45)}
+.v2-bar i.hot::after{content:'';position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent) no-repeat;background-size:36% 100%;
+  animation:v2-sheen 2.6s ease-in-out infinite}
+@keyframes v2-flow{from{background-position:0 0}to{background-position:10px 0}}
+@keyframes v2-sheen{0%{background-position:-60% 0}70%,100%{background-position:160% 0}}
+@media (prefers-reduced-motion:reduce){ .v2-bar i.hot,.v2-bar i.hot::after{animation:none} }
 .v2-feed a{display:grid;grid-template-columns:42px auto auto 1fr;align-items:center;gap:8px;padding:5px 4px;border-bottom:1px solid var(--line);font-size:12px}
 html[data-theme="paper"] .v2-feed a{border-bottom:1px dashed rgba(17,17,17,.25)}
 .v2-feed a:last-child{border-bottom:0}

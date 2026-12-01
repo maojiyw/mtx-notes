@@ -95,6 +95,9 @@ function stats(I){
   const ext=(a,f)=>a.reduce((m,x)=>f(x.v,m.v)?x:m,a[0]);
   return {L,P,top,n:H.length,from:H[0].t,back:{7:back(7),30:back(30),90:back(90),365:back(365)},yhi:ext(yr,(a,b)=>a>b),ylo:ext(yr,(a,b)=>a<b),max:ext(H,(a,b)=>a>b),min:ext(H,(a,b)=>a<b)};
 }
+// 歷史位置長條：前 10% 以內是紅色＋往右流動的斜線，越前面流得越快（前 0.4% 約 0.5 秒一格、前 10% 約 1.3 秒）
+const posBar=top=>{ const w=Math.max(2,100-top).toFixed(0);
+  return top<=10?`<div class="v2-bar"><i class="hot" style="width:${w}%;--spd:${(0.45+top*0.085).toFixed(2)}s"></i></div>`:`<div class="v2-bar"><i style="width:${w}%"></i></div>`; };
 const topTxt=t=>t==null?'—':t<=50?`前 ${t<1?t.toFixed(1):t.toFixed(0)}%`:`後 ${(100-t)<1?(100-t).toFixed(1):(100-t).toFixed(0)}%`;
 
 /* ---------- 燈號 ---------- */
@@ -251,15 +254,14 @@ function vOverview(){
     return `<a class="v2-li${s.on?' on':''}" href="#/signals/${id}" style="--sc:${sigColor(id)}"><i class="v2-dot"></i><b>${LNAME[id]}</b><span>${s.txt}</span>${p==null?'<em></em>':`<em class="num">${p<0?'負值':p.toFixed(0)+'%'}</em>`}</a>`; }).join('')).join('');
   const POSK=['bp','sp','bc','sc','bpRel','bcRel','fiRel','mxLong','mxShort','vol','m_ratio'];
   const posRows=POSK.map(k=>{ const I=indOf(k), st=stats(I); if(!st) return '';
-    const w=Math.max(2,100-st.top);
-    return `<a class="v2-pos" href="#/chips/${k}"><span>${I.n}${st.L.t<L.date?` <small class="v2-stale" title="${md(L.date)} 尚未填入，顯示 ${md(st.L.t)} 的位置">${md(st.L.t)}</small>`:''}</span><div class="v2-bar"><i style="width:${w.toFixed(0)}%;${st.top<=10?`background:var(--up)`:''}"></i></div><b class="num">${topTxt(st.top)}</b></a>`; }).join('');
+    return `<a class="v2-pos" href="#/chips/${k}"><span>${I.n}${st.L.t<L.date?` <small class="v2-stale" title="${md(L.date)} 尚未填入，顯示 ${md(st.L.t)} 的位置">${md(st.L.t)}</small>`:''}</span>${posBar(st.top)}<b class="num">${topTxt(st.top)}</b></a>`; }).join('');
   const ev=buildEvents().slice(0,14);
   $('#view').innerHTML=head('總覽',`資料更新至 ${ymd(L.date)}（${weekday(L.date)}）・每日籌碼試算表即時讀取`,
       `<span class="v2-badge">${D.reviews[0].position}</span><a class="v2-btn" href="${U.reviewUrl(D.reviews[0])}">最新復盤：${esc(D.reviews[0].title)} →</a>`)+`
     <section class="v2-kpis">${kpis}</section>
     <section class="v2-cols">
       <div class="v2-card"><div class="v2-ch"><b>今日燈號</b><a href="#/signals">訊號 →</a></div><div class="v2-cb">${lights}<p class="v2-note">百分比＝今天達到亮燈門檻的幾 %</p></div></div>
-      <div class="v2-card"><div class="v2-ch"><b>今天在歷史的位置</b><a href="#/chips">籌碼 →</a></div><div class="v2-cb">${posRows}<p class="v2-note">前 3%＝2012 年以來只有 3% 的日子比今天高；紅色＝前 10% 以內</p></div></div>
+      <div class="v2-card"><div class="v2-ch"><b>今天在歷史的位置</b><a href="#/chips">籌碼 →</a></div><div class="v2-cb">${posRows}<p class="v2-note">前 3%＝2012 年以來只有 3% 的日子比今天高；紅色＝前 10% 以內，越前面流得越快</p></div></div>
       <div class="v2-card"><div class="v2-ch"><b>最近事件</b><a href="#/log">看全部 →</a></div><div class="v2-cb v2-feed">${ev.map(e=>`<a class="ev-${e.type}" href="#/log/${e.t}"><span class="num">${md(e.t)}</span>${chip(e.type,e.type==='review'||e.type==='note'?e.label:null)}<b>${e.type==='on'||e.type==='off'?e.label:''}</b><em>${esc(e.txt)}</em></a>`).join('')}</div></div>
     </section>`;
   // 總覽上的項目（8 張卡片、今日燈號、今天在歷史的位置、最近事件）：點一下開懸浮視窗（只顯示該頁右邊的詳細）
@@ -333,7 +335,7 @@ function detailChip(k){
   el.innerHTML=`<div class="v2-dh"><div><span class="v2-badge">${I.g}</span><h2>${I.n}</h2></div><div class="v2-head-r">${seg('range',RSEG,prefs.range)}</div></div>
     <div class="v2-dsum">
       <div class="v2-big"><span>${ymd(L.t)}${L.t<ST.L.date?`・${pendTxt(ST.L.date)}`:''}</span><b class="num ${I.sg?cls(L.v):''}">${fv(I,L.v)}${unit(I)}</b><em>較前日 ${dlt==null?'—':`<span class="${cls(dlt)}">${sign(dlt)}${fmt(dlt,I.dp??0)}</span>`}</em></div>
-      <div class="v2-big"><span>歷史位置（${ymd(st.from).slice(0,4)} 起 ${fmt(st.n,0)} 筆）</span><b class="num">${topTxt(st.top)}</b><div class="v2-bar"><i style="width:${Math.max(2,100-st.top).toFixed(0)}%"></i></div></div>
+      <div class="v2-big"><span>歷史位置（${ymd(st.from).slice(0,4)} 起 ${fmt(st.n,0)} 筆）</span><b class="num">${topTxt(st.top)}</b>${posBar(st.top)}</div>
       <dl class="v2-stats">
         <dt>近 7 天</dt><dd class="num">${chg(7)}</dd><dt>近 30 天</dt><dd class="num">${chg(30)}</dd><dt>近 90 天</dt><dd class="num">${chg(90)}</dd>
         <dt>一年最高</dt><dd class="num">${fv(I,st.yhi.v)} <small>${ymd(st.yhi.t)}</small></dd><dt>一年最低</dt><dd class="num">${fv(I,st.ylo.v)} <small>${ymd(st.ylo.t)}</small></dd><dt>歷史最高</dt><dd class="num">${fv(I,st.max.v)} <small>${ymd(st.max.t)}</small></dd>
