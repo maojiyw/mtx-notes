@@ -742,3 +742,8 @@ body[data-page="dash"] .zoom-on{outline:2px solid var(--ink)}
 .nav-tabs .tab-dash .lbl-long{display:none}   /* 一般頁面導覽列寬度上限 1120px，放不下完整名稱 */
 body[data-page="dash"] .nav-tabs .tab-dash .lbl-long{display:inline}
 @media (max-width:1200px){ .nav-tabs .cnt{display:none} }
+/* 原主頁每日短評：平常只顯示開頭一句（短期籌碼／整體盤勢），按「全部展開」才顯示內文與判斷結果 */
+.nhd{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+.nitem p.nhead{font-weight:600}
+.nbody{display:none;margin-top:6px}
+#notes.nfull .nbody{display:block}
