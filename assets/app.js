@@ -323,17 +323,21 @@ function dailyNotes(){
   S.load().then(d=>{
     const rows=d.rows, N=rows.filter(r=>r.note).reverse(); if(!N.length) return;
     const SHOW=5; let open=false;
+    // 精簡顯示（2026-12-03）：短評開頭「短期籌碼的多空判斷，整體盤勢。」平常只顯示這一句；按「全部展開」才顯示內文與 7／30／90 天結果
     const item=(r,i)=>{ const {dir,label,text}=noteTag(r.note);
+      const cut=text.search(/[。！!\n]/), head=cut<0?text:text.slice(0,cut+1), body=cut<0?'':text.slice(cut+1).trim();
       const res=dir?`<div class="nj">${JUDGE_H.map(n=>`<span>${n} 天後 ${jCell(dir,fwdRet(rows,r.date,n),n)}</span>`).join('')}</div>`:'';
       return `<div class="card nitem${i===0?' latest':''}">
         <div class="d"><b>${r.date.replace(/-/g,'/')}</b><em>${weekday(r.date)}</em><span class="num ${cls(r.chg)}">${fmt(r.idx)}　${sign(r.pct)}${r.pct==null?'—':r.pct.toFixed(2)}%</span></div>
-        <div><p>${dir?`<span class="ntag ntag-${dir==='多'?'up':dir==='空'?'down':'flat'}">${escTxt(label)}</span>`:''}${escTxt(text)}</p>${res}</div></div>`; };
+        <div>${dir?'<span class="nhd">短期籌碼／整體盤勢</span>':''}<p class="nhead">${dir?`<span class="ntag ntag-${dir==='多'?'up':dir==='空'?'down':'flat'}">${escTxt(label)}</span>`:''}${escTxt(head)}</p>
+          ${body||res?`<div class="nbody">${body?`<p>${escTxt(body)}</p>`:''}${res}</div>`:''}</div></div>`; };
     // 更早的短評：依月份分組，最新的月份展開
     const months=[]; N.slice(SHOW).forEach((r,k)=>{ const m=r.date.slice(0,7); let g=months[months.length-1]; if(!g||g.m!==m) months.push(g={m,list:[]}); g.list.push([r,k+SHOW]); });
     const older=()=>months.map((g,k)=>`<details class="nmonth"${k?'':' open'}><summary>${g.m.replace('-','/')}<span class="dim">（${g.list.length} 則）</span></summary><div class="nlist">${g.list.map(([r,i])=>item(r,i)).join('')}</div></details>`).join('');
     const draw=()=>{
-      box.innerHTML=N.slice(0,SHOW).map(item).join('')+(months.length?`<button class="nmore" type="button">${open?'收起更早的短評':`看更早的短評（共 ${N.length-SHOW} 則，依月份分類）`}</button>${open?older():''}`:'');
-      const b=box.querySelector('.nmore'); if(b) b.onclick=()=>{ open=!open; draw(); };
+      box.innerHTML=`<button class="nmore nexp" type="button" aria-expanded="${box.classList.contains('nfull')}">${box.classList.contains('nfull')?'▴ 全部收起':'▾ 全部展開'}</button>`+N.slice(0,SHOW).map(item).join('')+(months.length?`<button class="nmore" type="button">${open?'收起更早的短評':`看更早的短評（共 ${N.length-SHOW} 則，依月份分類）`}</button>${open?older():''}`:'');
+      const b=box.querySelector('.nmore:not(.nexp)'); if(b) b.onclick=()=>{ open=!open; draw(); };
+      box.querySelector('.nexp').onclick=()=>{ box.classList.toggle('nfull'); draw(); };
     };
     $('#notesCount').textContent=`最新在最上面・最近更新 ${N[0].date.replace(/-/g,'/')}`;
     sec.hidden=false; draw();
