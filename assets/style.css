@@ -747,3 +747,5 @@ body[data-page="dash"] .nav-tabs .tab-dash .lbl-long{display:inline}
 .nitem p.nhead{font-weight:600}
 .nbody{display:none;margin-top:6px}
 #notes.nfull .nbody{display:block}
+/* 走勢表下方的定義清單 */
+ul.bt-defs{padding-left:18px;display:grid;gap:3px}

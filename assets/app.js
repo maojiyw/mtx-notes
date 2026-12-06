@@ -1202,13 +1202,17 @@ function renderSignals(){
         <p class="bt-lead">${pathLead(T,S)}</p>
         <div class="card bt-card"><div class="bt-legend bt-legend-wrap">${T.rows.map((r,k)=>[r,k]).reverse().map(([r,k])=>`<span><i class="bt-sw" style="background:${PATH_COLORS[k%PATH_COLORS.length]}${r.done?'':';opacity:.6'}"></i>${dt(r.date)}${r.done?'':'（進行中）'}</span>`).join('')}<span><i class="bt-sw" style="background:#E5E7EB"></i>平均（期望值）</span></div><div class="bt-ev" id="${s.id}-pc"></div></div>
         <p class="bt-note bt-after">橫軸＝首日後第幾天（日曆天），縱軸＝相對首日收盤的報酬（只看收盤）。白色粗線＝已滿 ${H} 天訊號的平均；紫色虛線＝第一次穩定達到 100% 的第 ${S??'—'} 天；圓點＝各次 ${H} 天內的最高點（同表中「最高報酬」「最高在第幾天」）。滑鼠移到圖上（手機點一下）看當天數字。</p>
-        <div class="bt-scroll noterm"><table class="t bt"><thead><tr><th class="r">首日日期</th><th class="r">最高報酬</th><th class="r">最高在第幾天</th><th class="r">第30天</th><th class="r">第${S??'—'}天</th>${H>60?'<th class="r">第60天</th>':''}<th class="r">第${H}天</th><th class="r">翻正後最大拉回</th><th class="r">拉回（第幾天到第幾天）</th><th class="r">第${H}天距最高</th></tr></thead>
+        <div class="bt-scroll noterm"><table class="t bt"><thead><tr><th class="r">首日日期</th><th class="r">最高報酬</th><th class="r">最高在第幾天</th><th class="r">第30天</th><th class="r">第${S??'—'}天</th>${H>60?'<th class="r">第60天</th>':''}<th class="r">第${H}天</th><th class="r">穩定翻正後最大拉回</th><th class="r">拉回（第幾天到第幾天）</th><th class="r">第${H}天距最高</th></tr></thead>
           <tbody>${T.rows.slice().reverse().map(r=>{ const at=n=>r.avail>=n?r.ret[n-1]*100:null, c=v=>v==null?'<td class="r"><span class="pend">未完成</span></td>':`<td class="r ${cls(v)}">${btFmt(v,'pct')}</td>`;
             const gap=r.done?((1+r.ret[H-1])/(1+r.peak)-1)*100:null;
             return `<tr><td class="r">${dt(r.date)}${r.done?'':'（進行中）'}</td>${c(r.peak*100)}<td class="r">第 ${r.peakDay} 天</td>${c(at(30))}${S!=null?c(at(S)):'<td class="r">—</td>'}${H>60?c(at(60)):''}${c(r.done?r.retH*100:null)}
               <td class="r ${r.pull?cls(r.pull):''}"><b>${r.pull==null?'—':r.pull<0?btFmt(r.pull*100,'pct'):'沒有拉回'}</b></td><td class="r">${r.pull<0?`第 ${r.pullFrom} → ${r.pullDay} 天`:'—'}</td>
               <td class="r ${gap?cls(gap):''}">${gap==null?'—':gap<0?btFmt(gap,'pct'):'就是最高'}</td></tr>`; }).join('')}</tbody></table></div>
-        <p class="bt-note bt-after">翻正後最大拉回＝${H} 天內從穩定翻正那天以後，收盤從「之前的最高收盤」往下跌的最大幅度（價格跌幅，不是報酬相減）。第 ${H} 天距最高＝第 ${H} 天收盤比 ${H} 天內最高收盤低多少。</p>`;
+        <ul class="bt-note bt-after bt-defs">
+          <li><b>翻正</b>：當天收盤比訊號首日收盤高，也就是報酬 &gt; 0。</li>
+          <li><b>穩定翻正（單次訊號）</b>：從第 N 天起，一路到第 ${H} 天每天都是正報酬，N 取最早的那一天；還沒滿 ${H} 天的訊號是暫定，之後只要收盤跌回首日收盤（含）以下，穩定翻正日就往後移。</li>
+          <li><b>第一次穩定 100%</b>（所有已滿 60 天的訊號一起看）：${S!=null?`目前 S＝${S} 天，從第 ${S} 天起到第 60 天每一次都是正報酬`:`目前 60 天內沒有達到`}；隨新資料浮動。</li>
+          <li><b>穩定翻正後最大拉回</b>：${H} 天內從穩定翻正那天以後，收盤從「之前的最高收盤」往下跌的最大幅度（價格跌幅，不是報酬相減；只看收盤，不含盤中）。<b>第 ${H} 天距最高</b>：第 ${H} 天收盤比 ${H} 天內最高收盤低多少。</li></ul>`;
     };
     const pathSec=s=>{
       if(!s.paths) return '';
