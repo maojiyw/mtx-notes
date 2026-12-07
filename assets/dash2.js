@@ -185,6 +185,24 @@ function stackCharts(el,specs){
 const idxData=()=>ST.d.rows.map(r=>({time:r.date,value:r.idx}));
 function bindRange(root,apply){ $$('.v2-seg[data-seg="range"] button',root).forEach(b=>b.onclick=()=>{ $$('button',b.parentNode).forEach(x=>x.classList.toggle('on',x===b)); apply(b.dataset.v); }); }
 
+/* 左上角（手機版標題列）的加權指數：用證交所即時報價（和其他頁導覽列同一個來源，app.js 的 onQuote，盤中每 15 秒更新）；
+   讀不到報價時退回試算表最新收盤 */
+function idxNow(){
+  const q=ST.q, L=ST.L;
+  if(q) return {px:q.px, chg:q.chg, pct:q.pct, tip:q.live?`證交所即時報價（約 5 秒延遲），盤中 ${q.time.slice(0,5)}`:`證交所 ${q.date.slice(4,6)}/${q.date.slice(6,8)} 收盤`, live:q.live};
+  return L?{px:L.idx, chg:L.chg, pct:L.pct, tip:`每日籌碼試算表 ${md(L.date)} 收盤`}:null;
+}
+function idxHtml(short){
+  const x=idxNow(); if(!x) return short?'':'<span>加權指數</span><b class="num">—</b>';
+  const c=cls(x.chg), pct=x.pct==null?'':sign(x.pct)+x.pct.toFixed(2)+'%';
+  return short?`<b class="${c}">${fmt(x.px,0)}</b><em class="${c}">${pct}</em>`
+    :`<span>${x.live?'<i class="live"></i>':''}加權指數</span><b class="num ${c}">${fmt(x.px)}</b><em class="num ${c}">${pct}</em>`;
+}
+function paintIdx(){
+  const x=idxNow(), a=$('#srcIdx'), b=$('#topIdx');
+  if(a){ a.innerHTML=idxHtml(); a.title=x?x.tip:''; }
+  if(b){ b.innerHTML=idxHtml(true); b.title=x?x.tip:''; }
+}
 /* =====================================================================
    版面：左側選單
    ===================================================================== */
@@ -192,7 +210,7 @@ function sidebar(){
   const L=ST.L;
   $('#side').innerHTML=`
     <div class="v2-brand"><a href="#/overview" class="v2-logo" title="總覽">MTX</a><b>復盤筆記</b><span class="v2-tag">儀表板v2</span></div>
-    <div class="v2-src"><span>加權指數</span><b class="num ${L?cls(L.chg):''}">${L?fmt(L.idx):'—'}</b><em class="num ${L?cls(L.chg):''}">${L&&L.pct!=null?sign(L.pct)+L.pct.toFixed(2)+'%':''}</em></div>
+    <div class="v2-src" id="srcIdx">${idxHtml()}</div>
     <nav class="v2-nav">${AREAS.map(([k,t,s,ic],i)=>`<a href="#/${k}" data-a="${k}"><i class="v2-ico">${ic}</i><span><b>${t}</b><em>${s}</em></span><kbd>${i+1}</kbd></a>`).join('')}</nav>
     <div class="v2-foot">
       <div class="v2-status"><i class="live"></i><span>${L?`資料更新至 ${ymd(L.date)}（${weekday(L.date)}）`:'讀取中…'}</span></div>
@@ -209,7 +227,7 @@ function topbar(area,det){
   const L=ST.L, A=AREAS.find(x=>x[0]===area);
   $('#top').innerHTML=`${det?`<a class="v2-top-btn v2-back" id="back" href="#/${area}" aria-label="返回" title="返回">${ICO_BACK}</a>`:`<a class="v2-logo" href="#/overview" aria-label="總覽">MTX</a>`}
     <b class="v2-top-t">${A[1]}</b>
-    ${L?`<span class="v2-top-idx num ${cls(L.chg)}">${fmt(L.idx,0)}<em>${L.pct==null?'':sign(L.pct)+L.pct.toFixed(2)+'%'}</em></span>`:''}
+    <span class="v2-top-idx num" id="topIdx">${idxHtml(true)}</span>
     <button type="button" class="v2-top-btn" id="topPal" aria-label="搜尋、跳到…" title="搜尋、跳到…">${ICO_SEARCH}</button>
     <a class="v2-top-btn${area==='settings'?' on':''}" href="#/settings" aria-label="設定" title="設定">${AREAS[5][3]}</a>`;
   $('#topPal').onclick=openPal;
@@ -627,6 +645,7 @@ applyTheme();
 sidebar();
 { const a=(location.hash.match(/^#\/?([a-z]+)/)||[])[1]; topbar(AREAS.some(x=>x[0]===a)?a:'overview',false); }   // 讀資料前先放上手機版標題列
 if('scrollRestoration' in history) history.scrollRestoration='manual';   // 捲動位置由 render 自己還原
+U.onQuote(q=>{ ST.q=q; paintIdx(); });   // 左上角加權指數：即時報價（盤中每 15 秒）
 Promise.all([S.load(), U.loadMargin().catch(()=>null)]).then(([d,M])=>{
   ST.d=d; ST.M=M; ST.L=d.rows[d.rows.length-1]; ST.lights=U.dashLights(d);
   sidebar(); render();

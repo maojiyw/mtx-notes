@@ -60,26 +60,37 @@ async function quoteClose(){
   try{ sessionStorage.setItem(K,JSON.stringify({at:Date.now(),q})); }catch(e){}
   return q;
 }
-let tickTimer=null;
+/* 報價輪詢：盤中每 15 秒、其他時間每 5 分鐘；導覽列與儀表板v2 共用（onQuote 訂閱，q＝null 表示讀不到） */
+let tickTimer=null, tickLast, tickSubs=[];
+async function tick(){
+  clearTimeout(tickTimer);
+  let q=null;
+  if(LIVE_URL){ try{ q=await quoteLive(); }catch(e){} }
+  if(!q){ try{ q=await quoteClose(); }catch(e){} }
+  tickLast=q; tickSubs.forEach(f=>f(q));
+  tickTimer=setTimeout(tick, LIVE_URL&&inSession()?15e3:5*60e3);
+}
+function onQuote(fn){
+  tickSubs.push(fn);
+  if(tickLast!==undefined) fn(tickLast);
+  if(tickSubs.length===1){
+    document.addEventListener('visibilitychange',()=>{ if(document.hidden) clearTimeout(tickTimer); else tick(); });
+    tick();
+  }
+}
 function liveTicker(){
-  const inner=$('#nav .nav-in'); if(!inner) return;
-  let el=$('#tick'); if(!el){ el=document.createElement('div'); el.id='tick'; el.className='tick'; inner.insertBefore(el,inner.querySelector('.nav-tabs')); }
-  const draw=q=>{
+  // 導覽列重畫時直接畫上次的報價，不重複訂閱
+  if(liveTicker.draw){ if(tickLast!==undefined) liveTicker.draw(tickLast); return; }
+  onQuote(liveTicker.draw=q=>{
+    const inner=$('#nav .nav-in'); if(!inner) return;
+    let el=$('#tick');
+    if(!q){ if(el&&!el.innerHTML) el.remove(); return; }
+    if(!el){ el=document.createElement('div'); el.id='tick'; el.className='tick'; inner.insertBefore(el,inner.querySelector('.nav-tabs')); }
     const c=cls(q.chg), dt=`${q.date.slice(4,6)}/${q.date.slice(6,8)}`;
     el.innerHTML=`<span class="tk-l">加權</span><b class="num ${c}">${fmt(q.px,2)}</b><span class="num ${c}">${sign(q.chg)}${fmt(q.chg,2)}（${sign(q.pct)}${q.pct.toFixed(2)}%）</span>`+
       `<em class="${q.live?'on':''}">${q.live?`<i class="live"></i>盤中 ${q.time.slice(0,5)}`:`收盤 ${dt}`}</em>`;
     el.title=q.live?'證交所即時報價（約 5 秒延遲），盤中每 15 秒更新':`證交所 ${dt} 收盤`;
-  };
-  const tick=async()=>{
-    clearTimeout(tickTimer);
-    let q=null;
-    if(LIVE_URL){ try{ q=await quoteLive(); }catch(e){} }
-    if(!q){ try{ q=await quoteClose(); }catch(e){} }
-    if(q) draw(q); else if(!el.innerHTML) el.remove();
-    tickTimer=setTimeout(tick, LIVE_URL&&inSession()?15e3:5*60e3);
-  };
-  if(!liveTicker.bound){ liveTicker.bound=true; document.addEventListener('visibilitychange',()=>{ if(document.hidden) clearTimeout(tickTimer); else tick(); }); }
-  tick();
+  });
 }
 
 /* ---------- charts ---------- */
@@ -2098,7 +2109,7 @@ function renderDash(){
 if(page==='dash') renderDash();
 // 儀表板v2（assets/dash2.js）共用的工具：同一套格式、圖表、燈號判斷，不另外寫一套
 window.MTXUI = { D, fmt, cls, sign, md, ymd, weekday, dayNumOf, timeStr, escTxt, n0, n2, yi, UP, DN, PURPLE, SIG_COLOR,
-  baseChart, syncCharts, chartTheme, noteTag, isStrong, posLev, dashLights, loadMargin, streaks, streakTxt, reviewUrl, actTxt, levTxt };
+  baseChart, syncCharts, chartTheme, noteTag, isStrong, posLev, dashLights, loadMargin, streaks, streakTxt, reviewUrl, actTxt, levTxt, onQuote };
 if(page==='home'){ renderHome(); glossary(document.querySelector('main')); }
 if(page==='review'){ renderReview(document.body.dataset.id); highlightHits($('#main')); glossary($('#main')); }
 if(page==='chips') renderChips();
