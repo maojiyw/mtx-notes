@@ -569,8 +569,9 @@ function renderCredit(M,body,noteEl,idxOf){   // idxOf：日期→加權收盤�
       const ch=baseChart($('#crChart'));
       const s=ch.addLineSeries({color:'#60A5FA',lineWidth:2,priceFormat:{type:'custom',formatter:v=>v.toFixed(0)+'%'}});
       s.setData(R.map(x=>({time:x[0],value:x[1]})));
-      s.createPriceLine({price:130,color:UP,lineStyle:2,lineWidth:1,axisLabelVisible:true,title:'130%'});
-      s.createPriceLine({price:120,color:'#F59E0B',lineStyle:2,lineWidth:1,axisLabelVisible:true,title:'120%'});   // 2026/11/24 起證交所新制追繳線
+      // 線上不寫標題（會擋到走勢），只在右邊價格軸顯示數字
+      s.createPriceLine({price:130,color:UP,lineStyle:2,lineWidth:1,axisLabelVisible:true});
+      s.createPriceLine({price:120,color:'#F59E0B',lineStyle:2,lineWidth:1,axisLabelVisible:true});   // 2026/11/24 起證交所新制追繳線
       const byD=new Map(R.map(x=>[x[0],x]));
       const lg=$('#crLg'), show=t=>{ const x=byD.get(t)||r1; lg.innerHTML=`<b>${x[0].replace(/-/g,'/')}</b> 維持率 <b>${x[1].toFixed(2)}%</b>${x[2]==null?'':`・融資 ${fmt(x[2])} 億`}`; };
       show(); ch.subscribeCrosshairMove(p=>show(p&&p.time));
