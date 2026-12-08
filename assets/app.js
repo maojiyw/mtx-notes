@@ -484,7 +484,8 @@ function streaks(vals){
   const out=[]; vals.forEach((v,i)=>{ const s=v>0?1:v<0?-1:0, p=i?out[i-1]:0;
     out.push(s===0?0:(Math.sign(p)===s?p+s:s)); }); return out;
 }
-const streakTxt = s => !s?'':`<span class="streak ${s>0?'up':'down'}">連${Math.abs(s)}${s>0?'增':'減'}</span>`;
+// 第一天增加叫「首增」（「連1增」容易誤會成已經連續）；減少仍寫「連1減」
+const streakTxt = s => !s?'':`<span class="streak ${s>0?'up':'down'}">${s===1?'首增':`連${Math.abs(s)}${s>0?'增':'減'}`}</span>`;
 // 歷史統計：最長連增、最長連減（含起訖日期）
 function streakStats(dates,vals){
   const st=streaks(vals); let up={n:0}, dn={n:0};
