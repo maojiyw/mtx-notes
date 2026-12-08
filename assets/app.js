@@ -484,8 +484,8 @@ function streaks(vals){
   const out=[]; vals.forEach((v,i)=>{ const s=v>0?1:v<0?-1:0, p=i?out[i-1]:0;
     out.push(s===0?0:(Math.sign(p)===s?p+s:s)); }); return out;
 }
-// 第一天增加叫「首增」（「連1增」容易誤會成已經連續）；減少仍寫「連1減」
-const streakTxt = s => !s?'':`<span class="streak ${s>0?'up':'down'}">${s===1?'首增':`連${Math.abs(s)}${s>0?'增':'減'}`}</span>`;
+// 第一天叫「首增」「首減」（「連1增」容易誤會成已經連續），第二天起才是連2增、連2減
+const streakTxt = s => !s?'':`<span class="streak ${s>0?'up':'down'}">${Math.abs(s)===1?'首':`連${Math.abs(s)}`}${s>0?'增':'減'}</span>`;
 // 歷史統計：最長連增、最長連減（含起訖日期）
 function streakStats(dates,vals){
   const st=streaks(vals); let up={n:0}, dn={n:0};
@@ -512,7 +512,7 @@ function renderCredit(M,body,noteEl,idxOf){   // idxOf：日期→加權收盤�
         </div>
         <div class="tabs cr-rng" id="crRange">${[['3M',91],['6M',182],['1Y',365],['全部',0]].map(([t,n])=>`<button data-n="${n}"${n===365?' class="on"':''}>${t}</button>`).join('')}</div>
         <div class="chart cr-chart"><div class="chart-legend num" id="crLg"></div><div id="crChart" style="position:absolute;inset:0"></div></div>
-        <div class="chart-note">虛線＝130%（一般追繳線）。資料來源：<a href="https://www.wantgoo.com/stock/margin-trading/exclude-etf/taiex" target="_blank" rel="noopener">玩股網・扣除 ETF 資券進出</a>，維持率由玩股網計算。</div>
+        <div class="chart-note">紅色虛線＝130%（一般追繳線）；橘色虛線＝120%（2026/11/24 起證交所新制追繳線）。資料來源：<a href="https://www.wantgoo.com/stock/margin-trading/exclude-etf/taiex" target="_blank" rel="noopener">玩股網・扣除 ETF 資券進出</a>，維持率由玩股網計算。</div>
       </div>` : `<div class="card"><p class="empty">暫時沒有維持率資料。</p></div>`;
 
     /* ---- 每日信用交易統計 ---- */
@@ -570,6 +570,7 @@ function renderCredit(M,body,noteEl,idxOf){   // idxOf：日期→加權收盤�
       const s=ch.addLineSeries({color:'#60A5FA',lineWidth:2,priceFormat:{type:'custom',formatter:v=>v.toFixed(0)+'%'}});
       s.setData(R.map(x=>({time:x[0],value:x[1]})));
       s.createPriceLine({price:130,color:UP,lineStyle:2,lineWidth:1,axisLabelVisible:true,title:'130%'});
+      s.createPriceLine({price:120,color:'#F59E0B',lineStyle:2,lineWidth:1,axisLabelVisible:true,title:'120%'});   // 2026/11/24 起證交所新制追繳線
       const byD=new Map(R.map(x=>[x[0],x]));
       const lg=$('#crLg'), show=t=>{ const x=byD.get(t)||r1; lg.innerHTML=`<b>${x[0].replace(/-/g,'/')}</b> 維持率 <b>${x[1].toFixed(2)}%</b>${x[2]==null?'':`・融資 ${fmt(x[2])} 億`}`; };
       show(); ch.subscribeCrosshairMove(p=>show(p&&p.time));
