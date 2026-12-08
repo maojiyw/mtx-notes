@@ -1223,7 +1223,7 @@ function renderSignals(){
           <li><b>翻正</b>：當天收盤比訊號首日收盤高，也就是報酬 &gt; 0。</li>
           <li><b>穩定翻正（單次訊號）</b>：從第 N 天起，一路到第 ${H} 天每天都是正報酬，N 取最早的那一天；還沒滿 ${H} 天的訊號是暫定，之後只要收盤跌回首日收盤（含）以下，穩定翻正日就往後移。</li>
           <li><b>第一次穩定 100%</b>（所有已滿 60 天的訊號一起看）：${S!=null?`目前 S＝${S} 天，從第 ${S} 天起到第 60 天每一次都是正報酬`:`目前 60 天內沒有達到`}；隨新資料浮動。</li>
-          <li><b>穩定翻正後最大拉回</b>：${H} 天內從穩定翻正那天以後，收盤從「之前的最高收盤」往下跌的最大幅度（價格跌幅，不是報酬相減；只看收盤，不含盤中）。<b>第 ${H} 天距最高</b>：第 ${H} 天收盤比 ${H} 天內最高收盤低多少。</li></ul>`;
+          <li><b>穩定翻正後最大拉回</b>：${H} 天內，從穩定翻正那天起記錄最高收盤，收盤從這個最高收盤往下跌的最大幅度（穩定翻正以前的高點不算；價格跌幅，不是報酬相減；只看收盤，不含盤中）。<b>第 ${H} 天距最高</b>：第 ${H} 天收盤比 ${H} 天內最高收盤低多少。</li></ul>`;
     };
     const pathSec=s=>{
       if(!s.paths) return '';
@@ -1240,9 +1240,9 @@ function renderSignals(){
       const worst=D.reduce((a,r)=>r.low<a.low?r:a,D[0]||{low:0});
       return `
         <h2 class="bt-h2" id="${s.id}-turn">${T.H} 天以前，最早從第幾天起勝率就達到 100%？</h2>
-        <p class="bt-lead">已滿 ${T.H} 天的 ${bv(T.done)} 次訊號：${T.stable!=null?`<b>從第 <span class="num">${T.stable}</span> 天起</b>一路到第 ${T.H} 天，勝率都維持 100%（最晚翻正的是 ${late.join('、')}）。${T.firstAll&&T.firstAll<T.stable?`第一次碰到 100% 是第 ${T.firstAll} 天，但之後又有訊號跌回首日以下，不算穩定。`:''}${`第一次穩定達到 100% 的第 ${T.stable} 天出場，期望值（平均報酬）${bv(T.ev[T.stable-1]*100,'pct',1)}，乘上槓桿 <b class="num" id="${s.id}-evlev">${evLev(s,2)}</b>。`}`:`到第 ${T.H} 天勝率仍未達 100%。`}
-          翻正前最大的浮虧是 ${worst.date?`${dt(worst.date)} 的 ${bv(worst.low*100,'pct')}`:'—'}。樣本只有 ${T.done} 次，只能當個案參考。</p>
-        <p class="bt-note">第 N 天＝首日後第 N 個日曆天（含）以前最後一個交易日的收盤；那天以前還沒有交易日就算 0（不算贏）。首次翻正＝第一次收盤高於首日；穩定翻正＝從這天起到第 ${T.H} 天都高於首日。最大浮虧＝穩定翻正以前的最低收盤相對首日收盤（只看收盤、不含盤中）；還沒翻正的看到資料最後一天。</p>
+        <p class="bt-lead">已滿 ${T.H} 天的 ${bv(T.done)} 次訊號：${T.stable!=null?`<b>從第 <span class="num">${T.stable}</span> 天起</b>一路到第 ${T.H} 天，勝率都維持 100%（最晚穩定翻正的是 ${late.join('、')}）。${T.firstAll&&T.firstAll<T.stable?`第一次碰到 100% 是第 ${T.firstAll} 天，但之後又有訊號跌回首日以下，不算穩定。`:''}${`第一次穩定達到 100% 的第 ${T.stable} 天出場，期望值（平均報酬）${bv(T.ev[T.stable-1]*100,'pct',1)}，乘上槓桿 <b class="num" id="${s.id}-evlev">${evLev(s,2)}</b>。`}`:`到第 ${T.H} 天勝率仍未達 100%。`}
+          穩定翻正前最大的浮虧是${worst.date?`${dt(worst.date)} 的 ${bv(worst.low*100,'pct')}`:'—'}。樣本只有 ${T.done} 次，只能當個案參考。</p>
+        <p class="bt-note">第 N 天＝首日後第 N 個日曆天（含）以前最後一個交易日的收盤；那天以前還沒有交易日就算 0（不算贏）。首次翻正＝第一次收盤高於首日；穩定翻正＝從這天起到第 ${T.H} 天都高於首日（還沒滿 ${T.H} 天的訊號是暫定，之後跌回首日收盤（含）以下就往後移）。最大浮虧＝穩定翻正以前的最低收盤相對首日收盤（只看收盤、不含盤中）；還沒穩定翻正的看到資料最後一天。</p>
         <div class="bt-scroll noterm"><table class="t bt"><thead><tr><th class="r">第 N 天起</th>${steps.map(([n])=>`<th class="r">${n}</th>`).join('')}</tr></thead>
           <tbody><tr><td class="r">勝率</td>${steps.map(([,w])=>`<td class="r${w===1?' up':''}">${w==null?'—':Math.round(w*T.done)+'/'+T.done}</td>`).join('')}</tr>
           <tr><td class="r">期望值</td>${steps.map(([n])=>{ const v=T.ev[n-1]; return `<td class="r ${v==null?'':cls(v)}">${v==null?'—':btFmt(v*100,'pct')}</td>`; }).join('')}</tr></tbody></table></div>
@@ -1250,7 +1250,7 @@ function renderSignals(){
         ${pathSec(s)}
         <div class="bt-chartbar bt-lev"><label>槓桿倍數 <input type="number" id="${s.id}-lev" value="2" min="0.1" max="10" step="0.1" inputmode="decimal"></label><span class="bt-note">浮虧與報酬直接乘上倍數（簡化計算，不含正 2 每日重設、利息與追繳）</span></div>
         <div class="bt-scroll noterm"><table class="t bt"><thead><tr><th class="r">首日日期</th><th class="r">首日收盤</th><th class="r">首次翻正</th><th class="r">穩定翻正</th>
-          <th class="r">翻正前最低日</th><th class="r">到達最低(天)</th><th class="r">最大浮虧</th><th class="r">浮虧×槓桿</th>${T.stable!=null?`<th class="r">第${T.stable}天報酬</th><th class="r">第${T.stable}天×槓桿</th>`:''}<th class="r">${T.H}天報酬</th><th class="r">${T.H}天報酬×槓桿</th>${s.paths&&s.paths[120]?'<th class="r">120天報酬</th><th class="r">120天報酬×槓桿</th>':''}</tr></thead>
+          <th class="r">穩定翻正前最低日</th><th class="r">到達最低(天)</th><th class="r">最大浮虧</th><th class="r">浮虧×槓桿</th>${T.stable!=null?`<th class="r">第${T.stable}天報酬</th><th class="r">第${T.stable}天×槓桿</th>`:''}<th class="r">${T.H}天報酬</th><th class="r">${T.H}天報酬×槓桿</th>${s.paths&&s.paths[120]?'<th class="r">120天報酬</th><th class="r">120天報酬×槓桿</th>':''}</tr></thead>
           <tbody id="${s.id}-turnb">${turnRows(s,2)}</tbody></table></div>`;
     };
     // BC 系列：高檔觀測（引擎在 backtest.js 的 highWatch）

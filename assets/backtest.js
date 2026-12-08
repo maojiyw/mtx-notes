@@ -297,7 +297,7 @@ window.MTXBacktest = (function(){
       // 翻正前（穩定翻正日之前）的最低收盤；還沒穩定翻正就看到目前為止
       const lim = mk.t[i] + (stable != null ? stable : avail + 1);
       let lo = i; for(let t = i + 1; t < mk.n && mk.t[t] < lim; t++) if(mk.c[t] < mk.c[lo]) lo = t;
-      // 路徑：H 天內最高報酬與第幾天；穩定翻正後，從「翻正後的最高點」最大拉回多少（報酬換算回價格比較）
+      // 路徑：H 天內最高報酬與第幾天；穩定翻正後，從「穩定翻正以後的最高點」最大拉回多少（報酬換算回價格比較）
       let peak = null, peakDay = null; r.forEach((v, k) => { if(peak === null || v > peak){ peak = v; peakDay = k + 1; } });
       let pull = null, pullDay = null, pullFrom = null;
       if(stable != null){ let hi = -Infinity, hiDay = null; pull = 0;
