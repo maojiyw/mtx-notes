@@ -48,8 +48,10 @@ window.MTXSheet = (function(){
     }
     return out;
   }
-  const num = v => { if(v==null) return null; const s=String(v).replace(/[\s,]/g,''); if(s===''||s==='-') return null;
-    const p=s.endsWith('%'); const n=parseFloat(p?s.slice(0,-1):s); return isFinite(n)?n:null; };
+  // 負數可能是會計格式「(2635.04)」（試算表「加權指數漲跌」欄 2026-11 起出現），當成 -2635.04
+  const num = v => { if(v==null) return null; let s=String(v).replace(/[\s,]/g,''); if(s===''||s==='-') return null;
+    const neg=/^\(.*\)$/.test(s); if(neg) s=s.slice(1,-1);
+    const p=s.endsWith('%'); const n=parseFloat(p?s.slice(0,-1):s); return isFinite(n)?(neg?-n:n):null; };
   const date = v => { const m=String(v||'').trim().match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/); return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:null; };
   const flag = v => { const s=String(v||'').trim(); return s==='' ? null : s; };
 
