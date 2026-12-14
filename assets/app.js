@@ -670,8 +670,14 @@ const SIG = [['sig3','連續三天期貨逆增']];
 const sigOn = v => v!=null && v!=='' && v!=='0';
 const isStrong = r => !!((r.g1&&r.g1.n===4)||(r.g2&&r.g2.n===4));
 const sigGroups = r => [r.g1,r.g2].filter(g=>g&&g.n).map(g=>`${g.n}｜${g.items.join('、')}`);
-const sigList = r => [...(isStrong(r)?['強烈落底']:[]), ...sigGroups(r), ...SIG.filter(([k])=>sigOn(r[k])).map(([k,t])=>(/^\d+$/.test(r[k])?`${t} ${r[k]}`:t))];
-const sigPills = r => { const s=sigList(r); return s.length?s.map(t=>`<span class="pill ${t==='強烈落底'?'r':'a'}">${t}</span>`).join(''):'<span class="pill">無落底訊號</span>'; };
+/* 每個訊號附上種類，用來上色：強烈落底（實心紅）、微台組 g1（黃）、小+微組 g2（紅）、其他（黃）（2026-12-14） */
+const sigItems = r => [...(isStrong(r)?[{t:'強烈落底',k:'strong'}]:[]),
+  ...[[r.g1,'g1'],[r.g2,'g2']].filter(([g])=>g&&g.n).map(([g,k])=>({t:`${g.n}｜${g.items.join('、')}`,k})),
+  ...SIG.filter(([k])=>sigOn(r[k])).map(([k,t])=>({t:/^\d+$/.test(r[k])?`${t} ${r[k]}`:t,k:'other'}))];
+const sigList = r => sigItems(r).map(x=>x.t);
+const SIG_PILL = {strong:'r strong', g1:'a', g2:'r', other:'a'};
+const sigPills = r => { const s=sigItems(r); return s.length?s.map(x=>`<span class="pill ${SIG_PILL[x.k]}"${x.k==='g1'?' title="微台組"':x.k==='g2'?' title="小+微組"':''}>${x.t}</span>`).join(''):'<span class="pill">無落底訊號</span>'; };
+const sigSpans = (r,sep) => sigItems(r).map(x=>`<span class="sg-${x.k}">${x.t}</span>`).join(sep);
 const n0 = v => v==null?'—':fmt(v,0);
 const n2 = v => v==null?'—':fmt(v,2);
 const sgn0 = v => v==null?'—':`<span class="${cls(v)}">${sign(v)}${fmt(v,0)}</span>`;
@@ -692,7 +698,7 @@ function colsSave(v){ try{ localStorage.setItem(COLS_KEY,JSON.stringify(v)); }ca
 function cellHTML(r,[k,,f]){
   const v=r[k];
   switch(f){
-    case 'sig': return `<td class="sigcell">${sigList(r).join('<br>')}</td>`;
+    case 'sig': return `<td class="sigcell">${sigSpans(r,'<br>')}</td>`;
     case 'pct': return `<td class="r num ${cls(v)}">${v==null?'—':sign(v)+v.toFixed(2)}</td>`;
     case 'c0': return `<td class="r num ${cls(v)}">${n0(v)}</td>`;
     case 'c2': return `<td class="r num ${cls(v)}">${n2(v)}</td>`;
@@ -827,7 +833,7 @@ function renderChips(){
     const bpDays=new Set(window.MTXSheet.bpRedDays(data.bpSeries||[]));
     s0.setMarkers([...R.filter(isStrong).map(r=>({time:T(r),position:'belowBar',color:UP,shape:'arrowUp'})),
       ...R.filter(r=>bpDays.has(r.date)).map(r=>({time:T(r),position:'belowBar',color:PURPLE,shape:'arrowUp'}))].sort((a,b)=>a.time<b.time?-1:1));
-    legend(0,r=>`加權 <b>${n2(r.idx)}</b> <span class="${cls(r.chg)}">${sign(r.chg)}${n2(r.chg)}</span>${sigList(r).length?' ・<span class="up">'+sigList(r).join(' ／ ')+'</span>':''}${bpDays.has(r.date)?` ・<span style="color:${PURPLE}">BP紅燈</span>`:''}`,c);
+    legend(0,r=>`加權 <b>${n2(r.idx)}</b> <span class="${cls(r.chg)}">${sign(r.chg)}${n2(r.chg)}</span>${sigList(r).length?' ・'+sigSpans(r,' ／ '):''}${bpDays.has(r.date)?` ・<span style="color:${PURPLE}">BP紅燈</span>`:''}`,c);
 
     c=mk(1);
     const s1=c.addHistogramSeries({priceFormat:{type:'volume'}});

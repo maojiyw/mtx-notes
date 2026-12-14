@@ -8,7 +8,7 @@ window.MTXSheet = (function(){
   'use strict';
   const ID = '1J-vhV9ahpiZejIJ0pz565KBiptDfxJX3';
   const url = sheet => `https://docs.google.com/spreadsheets/d/${ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}`;
-  const CACHE_KEY = 'mtx-sheet-v6', CACHE_MS = 10*60*1000;
+  const CACHE_KEY = 'mtx-sheet-v7', CACHE_MS = 10*60*1000;
 
   // 欄名（去掉空白後比對：先完全相同，再比對結尾）
   const MAIN = {
@@ -48,7 +48,7 @@ window.MTXSheet = (function(){
     }
     return out;
   }
-  // 負數可能是會計格式「(2635.04)」（試算表「加權指數漲跌」欄 2026-11 起出現），當成 -2635.04
+  // 試算表的儲存格若是會計格式，負數會輸出成「(1079.63)」：括號一律當成負號（例如「加權指數漲跌」欄 2026/11 起改成會計格式）
   const num = v => { if(v==null) return null; let s=String(v).replace(/[\s,]/g,''); if(s===''||s==='-') return null;
     const neg=/^\(.*\)$/.test(s); if(neg) s=s.slice(1,-1);
     const p=s.endsWith('%'); const n=parseFloat(p?s.slice(0,-1):s); return isFinite(n)?(neg?-n:n):null; };
@@ -155,7 +155,7 @@ window.MTXSheet = (function(){
     const u=`https://docs.google.com/spreadsheets/d/${MARGIN_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('信用交易')}`;
     return marginPending=fetch(u,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); }).then(t=>{
       const [head,...rows]=parseCSV(t), H=head.map(norm), at=n=>H.indexOf(norm(n));
-      const v=(r,n)=>{ const i=at(n); if(i<0) return null; const s=String(r[i]||'').replace(/,/g,'').trim(); return s===''?null:+s; };
+      const v=(r,n)=>{ const i=at(n); if(i<0) return null; const s=String(r[i]||'').replace(/,/g,'').trim(); return s===''?null:/^\(.*\)$/.test(s)?-s.slice(1,-1):+s; };   // 括號＝負數（會計格式）
       const grp=(r,p,u1,u2)=>{ const o={loan:v(r,p+'融資'+u1),loanChg:v(r,p+'資增減'+u1),short:v(r,p+'融券'+u2),shortChg:v(r,p+'券增減'+u2)}; return o.loan==null?null:o; };
       const codes=head.map(h=>(norm(h).match(/^(\w+)融資\(張\)$/)||[])[1]).filter(Boolean);
       const ratio=[], credit=[], seenR={}, seenC={};   // 同一天出現兩列（手動插列）只算一次，空白的部分用另一列補
