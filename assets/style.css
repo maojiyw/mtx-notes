@@ -183,6 +183,11 @@ footer{margin-top:36px;padding-top:18px;border-top:1px solid var(--line);color:v
 .t.daily tr.sig td{background:rgba(239,68,68,.08)}
 .card > .tscroll .t.daily tr.sig td:first-child{background:linear-gradient(rgba(239,68,68,.08),rgba(239,68,68,.08)) var(--card)}
 .t.daily .sigcell{color:#F87171;font-size:12px;white-space:normal;min-width:220px}
+/* 落底訊號分組上色：微台組黃、小+微組紅、強烈落底實心紅（2026-12-14） */
+.sg-strong{color:#F87171;font-weight:700}
+.sg-g1,.sg-other{color:#FBBF24}
+.sg-g2{color:#F87171}
+.pill.strong{color:#fff;background:#DC2626;border-color:#DC2626;font-weight:700}
 
 /* ---------- feature tabs & cards ---------- */
 .nav-tabs{display:flex;gap:6px;margin-left:auto}
