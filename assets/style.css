@@ -189,7 +189,9 @@ footer{margin-top:36px;padding-top:18px;border-top:1px solid var(--line);color:v
 .nav-tabs a{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:9px;font-size:14px;font-weight:600;color:var(--muted);border:1px solid var(--line);background:var(--card);white-space:nowrap}
 .nav-tabs a:hover{color:var(--text);border-color:var(--line2)}
 .nav-tabs .tab-review.on{color:#BFDBFE;border-color:rgba(59,130,246,.6);background:rgba(59,130,246,.14)}
-.nav-tabs .tab-chips{color:#FCD34D;border-color:rgba(245,158,11,.45)}
+/* 每日籌碼、訊號回測和每週復盤一樣：平常暗色，只有在那一頁才亮（2026-12-08） */
+.nav-tabs .tab-chips .live{animation:none;background:var(--muted);box-shadow:none;opacity:.55}
+.nav-tabs .tab-chips.on .live{background:#22C55E;opacity:1;box-shadow:0 0 6px rgba(34,197,94,.55)}
 .nav-tabs .tab-chips.on{color:#FDE68A;border-color:rgba(245,158,11,.75);background:rgba(245,158,11,.14)}
 .nav-tabs .cnt{font-family:var(--mono);font-size:11px;font-weight:600;padding:0 6px;border-radius:5px;background:var(--card2);color:var(--muted)}
 .ico{font-style:normal;font-size:13px;line-height:1}
@@ -360,7 +362,6 @@ mark.hit-m.cur{background:#F59E0B;color:#0B0E14}
 }
 
 /* ---------- 訊號回測 ---------- */
-.nav-tabs .tab-signals{color:#D8B4FE;border-color:rgba(168,85,247,.4)}
 .nav-tabs .tab-signals.on{color:#E9D5FF;border-color:rgba(168,85,247,.75);background:rgba(168,85,247,.14)}
 .bt-sub{color:var(--muted);font-size:13px;margin-top:6px}
 .bt-warn{margin-top:10px;font-size:13px;color:#FCD34D}
