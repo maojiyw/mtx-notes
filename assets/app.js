@@ -723,7 +723,7 @@ function renderChips(){
     const first=R[0].date, last=L.date;
     const ecodes=Object.keys(ME);
     const mLast=get=>{ for(let k=MC.length-1;k>=0;k--){ const v=get(MC[k]); if(v!=null) return v; } return null; };   // 最新一筆有數字的（櫃買可能晚一天）
-    const panes=[['加權指數','紅箭頭＝強烈落底・紫箭頭＝BP紅燈'],['外資期貨未平倉','口・相對結算日'],['外資選擇權金額','BP 紫・SP 紅・BC 黃・SC 綠'],['散戶多空（微台）','多單紅・空單綠（口）'],
+    const panes=[['加權指數','紅箭頭＝強烈落底・紫箭頭＝BP紅燈'],['外資期貨未平倉','口・相對結算日・藍虛線＝加權'],['外資選擇權金額','BP 紫・SP 紅・BC 黃・SC 綠・藍虛線＝加權'],['散戶多空（微台）','多單紅・空單綠（口）・藍虛線＝加權'],
       // 第三項＝收起時標題列顯示的最新數字（有這項就預設收起，點標題才展開）；收起的這幾張放在「信用交易」區最下面（信用交易每日明細之後）
       ...(MC.length?[['融資餘額','上市紅・上櫃黃（億）',`上市 ${n0(mLast(x=>x.twse&&x.twse.loan))} 億・上櫃 ${n0(mLast(x=>x.tpex&&x.tpex.loan))} 億`],
         ['融券餘額','上市紅・上櫃黃（張）',`上市 ${n0(mLast(x=>x.twse&&x.twse.short))} 張・上櫃 ${n0(mLast(x=>x.tpex&&x.tpex.short))} 張`],
@@ -825,6 +825,12 @@ function renderChips(){
     const legend=(i,fn,c)=>{ const el=$('#lg'+i); const show=t=>{ const r=byDate.get(t)||endRow(); el.innerHTML=`<b>${r.date.replace(/-/g,'/')}</b> `+fn(r); }; show(); c.subscribeCrosshairMove(p=>show(p&&p.time)); legends.push(show); };
     const mk=i=>{ const c=baseChart($('#ch'+i)); charts.push(c); return c; };
     const lines=(c,defs)=>defs.forEach(([k,col])=>{ const x=c.addLineSeries({color:col,lineWidth:2,priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false}); x.setData(R.filter(r=>r[k]!=null).map(r=>({time:T(r),value:r[k]}))); });
+    /* 籌碼圖疊加加權指數對照（2026-12-16）：藍色虛線（和加權指數圖同色），用自己隱藏的刻度，不影響原本的數字刻度 */
+    const IDX_OVERLAY='rgba(96,165,250,.75)';
+    const idxOverlay=c=>{ const x=c.addLineSeries({priceScaleId:'idx',color:IDX_OVERLAY,lineWidth:1,lineStyle:2,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'price',precision:0,minMove:1}});
+      c.priceScale('idx').applyOptions({visible:false,scaleMargins:{top:.08,bottom:.08}});
+      x.setData(R.filter(r=>r.idx!=null).map(r=>({time:T(r),value:r.idx}))); };
+    const idxLg=r=>` <span style="color:${IDX_OVERLAY}">加權 ${n0(r.idx)}</span>`;
 
     let c=mk(0);
     const s0=c.addAreaSeries({lineColor:'#60A5FA',topColor:'rgba(96,165,250,.25)',bottomColor:'rgba(96,165,250,.02)',lineWidth:2,priceFormat:{type:'price',precision:0,minMove:1}});
@@ -840,13 +846,14 @@ function renderChips(){
     s1.setData(R.filter(r=>r.fiRel!=null).map(r=>({time:T(r),value:r.fiRel,color:r.fiRel>=0?UP:(r.fiRel<=-10000?DN:'rgba(16,185,129,.5)')})));
     s1.createPriceLine({price:-20000,color:'#F59E0B',lineStyle:2,lineWidth:1,title:'−2萬'});
     s1.createPriceLine({price:10000,color:'#F59E0B',lineStyle:2,lineWidth:1,title:'+1萬'});
-    legend(1,r=>`相對結算 <b class="${cls(r.fiRel)}">${n0(r.fiRel)}</b> 較前日 <span class="${cls(r.fiDelta)}">${n0(r.fiDelta)}</span> 總未平倉 ${n0(r.fiOI)}`,c);
+    idxOverlay(c);
+    legend(1,r=>`相對結算 <b class="${cls(r.fiRel)}">${n0(r.fiRel)}</b> 較前日 <span class="${cls(r.fiDelta)}">${n0(r.fiDelta)}</span> 總未平倉 ${n0(r.fiOI)}`+idxLg(r),c);
 
-    c=mk(2); lines(c,[['sc','#10B981'],['bc','#F59E0B'],['sp','#EF4444'],['bp','#A855F7']]);
-    legend(2,r=>`<span style="color:#C084FC">BP ${n0(r.bp)}</span> <span class="up">SP ${n0(r.sp)}</span> <span style="color:#F59E0B">BC ${n0(r.bc)}</span> <span class="down">SC ${n0(r.sc)}</span>`,c);
+    c=mk(2); idxOverlay(c); lines(c,[['sc','#10B981'],['bc','#F59E0B'],['sp','#EF4444'],['bp','#A855F7']]);
+    legend(2,r=>`<span style="color:#C084FC">BP ${n0(r.bp)}</span> <span class="up">SP ${n0(r.sp)}</span> <span style="color:#F59E0B">BC ${n0(r.bc)}</span> <span class="down">SC ${n0(r.sc)}</span>`+idxLg(r),c);
 
-    c=mk(3); lines(c,[['mxShort','#10B981'],['mxLong','#EF4444']]);
-    legend(3,r=>`微台多 <b class="up">${n0(r.mxLong)}</b> 空 <b class="down">${n0(r.mxShort)}</b>`,c);
+    c=mk(3); idxOverlay(c); lines(c,[['mxShort','#10B981'],['mxLong','#EF4444']]);
+    legend(3,r=>`微台多 <b class="up">${n0(r.mxLong)}</b> 空 <b class="down">${n0(r.mxShort)}</b>`+idxLg(r),c);
 
     /* ---- 信用交易歷史（信用交易試算表）：和上面的圖共用日期區間 ---- */
     let pi=4;
