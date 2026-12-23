@@ -940,18 +940,25 @@ document.addEventListener('click',e=>{
   else evState={custom:b.dataset.ev==='all',hide:[]};
   evApply();
 });
-function btTable(key,rows,{rowId,group,cols}={}){
-  const C=cols||BT_COLS[key]; let prev=null; const ev=key==='events', cc=j=>ev?` ec-${j}`:'';
+function btTable(key,rows,{rowId,group,cols,sid}={}){
+  // 表三：「對應訊號」欄預設隱藏（.pb-wrap 加上 pb-show 才顯示），日期做成按鈕，點了到歷史走勢圖以那天為中心、前後各一年
+  // 表三：回檔 5%／10%／15%／20% 每 3 欄一組，隔組加底色（pg0），每組第一欄加左框線（pgs），比較好對欄
+  const pbCls=j=>{ if(C[j][0]==='對應訊號') return ' pbsig'; const m=C[j][0].match(/^回檔>(\d+)%/); if(!m) return ''; const g=[5,10,15,20].indexOf(+m[1]);
+    return ` pg${g%2}${C[j][0].endsWith('日期')?' pgs':''}`; };
+  const C=cols||BT_COLS[key]; let prev=null; const ev=key==='events', pb=key==='pullbacks', cc=j=>ev?` ec-${j}`:pb?pbCls(j):'';
+  const sigBtns=v=>String(v).split('、').map(d=>`<button type="button" class="bt-dchip" data-center="${sid}|${d}">${d.replace(/-/g,'/')}</button>`).join('');
   const body=rows.map(r=>{
     const k=[];
     if(key==='summary'){ const b=r['評估基準']; if(b.startsWith('無條件')) k.push('base'); if(b.includes('參考用')) k.push('ref'); }
     if(group){ const g=r[group]; if(prev!==null&&g!==prev) k.push('grp'); prev=g; }
     const id=rowId?` id="${rowId(r)}"`:'';
     return `<tr${id}${k.length?` class="${k.join(' ')}"`:''}>${C.map(([f,,fm,o],j)=>{ const v=r[f], t=btTone(v,o==='c');
-      return `<td class="${o==='t'?'tx':'r'}${t?' '+t:''}${cc(j)}">${btFmt(v,fm)}</td>`; }).join('')}</tr>`;
+      return `<td class="${o==='t'?'tx':'r'}${t?' '+t:''}${cc(j)}">${pb&&f==='對應訊號'&&sid?sigBtns(v):btFmt(v,fm)}</td>`; }).join('')}</tr>`;
   }).join('');
   const th=C.map(([,h,,o],j)=>`<th class="${o==='t'?'tx':'r'}${cc(j)}">${h}${ev&&j?`<button type="button" class="ev-x" data-ec="${j}" title="隱藏這一欄" aria-label="隱藏「${h}」">◂</button>`:''}</th>`).join('');
-  return `${ev?`<div class="ev-ctl">${evCtl()}</div>`:''}<div class="bt-scroll noterm"><table class="t bt${ev?' ev-t':''}"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const tbl=`<div class="bt-scroll noterm"><table class="t bt${ev?' ev-t':''}${pb?' pb-t':''}"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
+  if(pb) return `<div class="pb-wrap"><div class="pb-ctl"><button type="button" class="nmore" data-pbt>▾ 顯示對應訊號</button><span class="bt-note">「對應訊號」預設隱藏；打開後點日期，會跳到上方歷史走勢圖，以那天為中心、前後各顯示一年。</span></div>${tbl}</div>`;
+  return `${ev?`<div class="ev-ctl">${evCtl()}</div>`:''}${tbl}`;
 }
 const btPick = (rows,cond) => rows.find(r=>Object.entries(cond).every(([k,v])=>r[k]===v))||{};
 const bv = (v,f,color) => { const t=btTone(v,color); return `<b class="num${t?' '+t:''}">${btFmt(v,f)}</b>`; };
@@ -985,6 +992,52 @@ function evChart(el,rows,color){
   if(window.ResizeObserver){ let w=el.clientWidth; new ResizeObserver(()=>{ if(el.clientWidth!==w){ w=el.clientWidth; draw(); } }).observe(el); }
 }
 
+/* ===== 訊號回測改版（2026-12-23 專案決定）：總結論、表二精簡、風險指標、參數敏感度、分時期、條件拆解、樣本外 =====
+   統計都在瀏覽器裡用 holdOutcome 算（持有 N 個日曆天、首日收盤進場），基準＝同一群交易日、持有相同天數 */
+const MX_START='2024-07-29';   // 微台上市：之後「散戶看多（小+微）」才包含微台
+function btStats(mk,B){
+  const cache={}, out=N=>cache[N]||(cache[N]=mk.c.map((_,i)=>B.holdOutcome(mk,i,N)));
+  const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const rets=(ids,N)=>ids.map(i=>out(N)[i]).filter(Boolean).map(o=>o[0]);
+  const all=mk.c.map((_,i)=>i);
+  // p 值：從同一群交易日隨機抽同樣多天，平均報酬不低於訊號的比例（固定亂數種子，每次打開結果都一樣）
+  const pval=(v,P)=>{ if(v.length<3||P.length<10) return null; const m=avg(v); let sd=20261223, ge=0; const K=10000;
+    for(let k=0;k<K;k++){ let s=0; for(let q=0;q<v.length;q++){ sd=(Math.imul(sd,1664525)+1013904223)>>>0; s+=P[Math.floor(sd/4294967296*P.length)]; } if(s/v.length>=m) ge++; }
+    return ge/K; };
+  // 一群訊號 vs 一群交易日：n、平均、基準、超額、勝率（％），withP 時另算 p 值
+  const grp=(ids,N,pool,withP)=>{ const v=rets(ids,N), P=rets(pool||all,N); if(!v.length||!P.length) return {n:0};
+    const m=avg(v), b=avg(P); return {n:v.length, m:m*100, b:b*100, x:(m-b)*100, w:v.filter(x=>x>0).length/v.length*100, p:withP?pval(v,P):undefined}; };
+  const cool=(lit,c)=>{ const k=[]; let last=-1e9; lit.forEach(i=>{ if(i-last>=c) k.push(i); last=i; }); return k; };
+  const dd=i=>mk.c[i]/mk.ath[i]-1;   // 距歷史新高（訊號當天可判斷）
+  // 風險指標：持有 N 天的每筆夏普值、獲利因子、最差一筆、持有中最深浮虧；只做訊號（不重疊）與一直持有大盤的最大回落、年化
+  const risk=(ids,N)=>{
+    const tr=ids.map(i=>{ const o=out(N)[i]; return o?{i,r:o[0],mae:o[2]}:null; }).filter(Boolean); if(tr.length<3) return null;
+    const v=tr.map(t=>t.r), m=avg(v), sd=Math.sqrt(v.reduce((a,x)=>a+(x-m)**2,0)/(v.length-1));
+    const P=out(N).filter(Boolean).map(o=>o[0]), bm=avg(P), bsd=Math.sqrt(P.reduce((a,x)=>a+(x-bm)**2,0)/P.length);
+    const gain=v.filter(x=>x>0).reduce((a,b)=>a+b,0), loss=-v.filter(x=>x<=0).reduce((a,b)=>a+b,0);
+    let eq=1,pk=1,mdd=0,busy=-1,days=0;
+    ids.forEach(i=>{ if(i<=busy||mk.end<mk.t[i]+N) return; const j=mk.lastOnOrBefore(mk.t[i]+N); if(j<=i) return;
+      for(let t=i+1;t<=j;t++){ const e=eq*mk.c[t]/mk.c[i]; pk=Math.max(pk,e); mdd=Math.min(mdd,e/pk-1); } eq*=mk.c[j]/mk.c[i]; busy=j; days+=j-i; });
+    let bpk=mk.c[0], bmdd=0; mk.c.forEach(c=>{ bpk=Math.max(bpk,c); bmdd=Math.min(bmdd,c/bpk-1); });
+    const yrs=(mk.t[mk.n-1]-mk.t[0])/365.25, wt=tr.reduce((a,t)=>t.r<a.r?t:a), wm=tr.reduce((a,t)=>t.mae<a.mae?t:a);
+    return {N, n:tr.length, sh:m/sd, bsh:bm/bsd, pf:loss?gain/loss:null, worst:wt.r*100, worstD:mk.d[wt.i], mae:wm.mae*100, maeD:mk.d[wm.i],
+      mdd:mdd*100, bmdd:bmdd*100, cagr:(eq**(1/yrs)-1)*100, bcagr:((mk.c[mk.n-1]/mk.c[0])**(1/yrs)-1)*100, inMkt:days/mk.n*100};
+  };
+  return {out,avg,rets,all,grp,cool,dd,risk};
+}
+const pc1 = v => { if(v==null||isNaN(v)) return '—'; if(Math.abs(v)<0.05) v=0; return `<span class="${cls(v)}">${sign(v)}${v.toFixed(1)}%</span>`; };
+const pFmt = p => p==null?'—':p<0.01?'&lt;0.01':p.toFixed(2);
+// 熱度底色：正值紅、負值綠（本站紅漲綠跌），越大越深；scale＝最深時的數值
+const heat = (v,scale) => v==null||isNaN(v)?'':` style="background:${v>0?'rgba(239,68,68,':'rgba(16,185,129,'}${Math.min(.42,Math.abs(v)/scale*.42).toFixed(2)})"`;
+// 穩健性檢查分頁、表三「對應訊號」顯示切換（所有訊號共用）
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-rt] button'); if(b){ const box=b.closest('.bt-rt');
+    box.querySelectorAll('[data-rt] button').forEach(x=>x.classList.toggle('on',x===b));
+    box.querySelectorAll('.bt-rpane').forEach(p=>p.hidden=p.dataset.rp!==b.dataset.k); requestAnimationFrame(()=>window.dispatchEvent(new Event('scroll'))); return; }
+  const t=e.target.closest('[data-pbt]'); if(t){ const w=t.closest('.pb-wrap'), on=!w.classList.contains('pb-show'); w.classList.toggle('pb-show',on);
+    t.textContent=on?'▴ 隱藏對應訊號':'▾ 顯示對應訊號'; }
+  if(b||t) requestAnimationFrame(()=>window.dispatchEvent(new Event('scroll')));   // 版面變了，重新對齊凍結的標題列
+});
 const SIG_COLOR = {strong:'#EF4444', bp:'#A855F7', bpv:'#C084FC', bpx:'#E879F9', bcy:'#F59E0B', bcg:'#10B981', bcx:'#D946EF', bpv3:'#99F6E4', bpv5:'#2DD4BF', bpv10:'#0D9488', bpfear:'#F472B6', sp2:'#818CF8', nc2:'#A3E635', bpout:'#38BDF8'};
 const TOP_MARK = '#FB923C';   // 研發處「BP紅燈之後的起跌點」：歷史走勢圖上的起跌點箭頭
 function renderSignals(){
@@ -996,6 +1049,7 @@ function renderSignals(){
     const res=B.run(data,end,M), mk=res.mk, LAST=mk.n-1;
     window.__bt=res;   // 方便在主控台驗算
     const dt=s=>s.replace(/-/g,'/');
+    const X=btStats(mk,B);
     const warn=(data.warnings||[]).slice(0,8);
     // 分頁：第一層「強烈落底／BP過熱／BC過熱」，第二層由左至右 10%、最高一級、紫爆
     const GROUPS=[['強烈落底',['strong']],
@@ -1031,10 +1085,12 @@ function renderSignals(){
       if(s.id!=='strong') return '';
       const g=(d,grp)=>btPick(s.byRegime,{'分類方式':d,'組別':grp});
       const bear=g('全年漲跌（事後才知道）','空頭年（全年下跌）'), bull=g('全年漲跌（事後才知道）','強多頭（20%以上）');
-      const bad=s.byYear.filter(r=>r['30天超額']!=null&&r['30天超額']<=-0.5).sort((a,b)=>a['30天超額']-b['30天超額']).map(r=>r['年度']).sort();
+      // 明顯失靈的年份：列出那一年的 30 天超額與全年漲跌（不寫死「多頭年」之類的描述，2011 其實是下跌年）
+      const bad=s.byYear.filter(r=>r['30天超額']!=null&&r['30天超額']<=-0.5).sort((a,b)=>a['年度']<b['年度']?-1:1)
+        .map(r=>`${r['年度']}（超額 ${btFmt(r['30天超額'],'pct')}，全年 ${btFmt(r['年度漲跌'],'pct')}）`);
       const dd=['距高點 5% 以內','距高點 5～15%','距高點 15% 以上'].map(x=>bv(g('距歷史新高（訊號當天可判斷）',x)['30天超額'],'pct',1)).join('／');
       return `<p class="bt-lead">空頭年（全年下跌）持有 30 天，訊號期望值 ${bv(bear['30天期望值'],'pct')}，同組基準 ${bv(bear['30天基準期望值'],'pct')}；強多頭年訊號 ${bv(bull['30天期望值'],'pct')}，基準 ${bv(bull['30天基準期望值'],'pct')}。
-        ${bear['30天超額']>0?'訊號<b>不是只有多頭年有用</b>：空頭年也贏過基準，只是絕對報酬接近零；':''}${bad.length?`明顯失靈（30 天超額 −0.5% 以下）的反而是 ${bad.join('、')} 這類一路上漲、拉回很淺的年份。`:''}
+        ${bear['30天超額']>0?'訊號<b>不是只有多頭年有用</b>：空頭年也贏過基準，只是絕對報酬接近零；':''}${bad.length?`訊號輸給隨便買超過 0.5%（30 天超額 −0.5% 以下）的年份：${bad.join('、')}；多頭、空頭年都有，詳見「分年度」。`:''}
         季線下、年線下的訊號 60 天勝率分別是 ${bv(g('季線（訊號當天可判斷）','季線下')['60天勝率'],'pct0')}、${bv(g('年線（訊號當天可判斷）','年線下')['60天勝率'],'pct0')}；
         距歷史新高 5% 以內／5～15%／15% 以上的 30 天超額分別是 ${dd}。各組樣本只有個位數到二十幾筆，差距要保守看待。</p>`;
     };
@@ -1499,9 +1555,127 @@ function renderSignals(){
         <div id="${s.id}-body">${studyBody(s,X[0].study,X[0].name)}</div>
       </section>`;
     };
+    /* ---- 改版（2026-12-23）：總結論、表二精簡、穩健性檢查分頁、樣本外 ---- */
+    const HS=[7,14,21,30,45,60,90];
+    // 落底訊號滿足 0～4 項：每個收跌日都算（不冷卻），持有 30 天，基準＝同期間所有交易日
+    const stair=(fn,from,to)=>{ const pool=X.all.filter(i=>mk.d[i]>=from&&mk.d[i]<to);
+      return [0,1,2,3,4].map(n=>X.grp(pool.filter(i=>{ const r=mk.rows[i]; return r.chg<0&&fn(r)===n; }),30,pool)); };
+    const concl=s=>{
+      const ids=s.idxs; if(ids.length<3) return '';
+      const hi=s.kind==='high', yr=mk.year[LAST], g30=X.grp(ids,30,null,true);
+      const exY=ids.filter(i=>mk.year[i]<yr), gx=X.grp(exY,30,X.all.filter(i=>mk.year[i]<yr),true);
+      const pp=p=>p==null?null:hi?1-p:p;   // 高檔訊號（BC 系列）看「之後漲得比基準少」，p 值取另一邊
+      const li=ids[ids.length-1], age=mk.days(li,LAST), r=mk.rows[li];
+      const grpTx=s.id==='strong'?[['小+微',r.g2],['微台',r.g1],['小台',r.g3]].map(([n,g])=>g?`${n} ${g.n}/4`:`${n} 未填`).join('・'):'';
+      const C=[];
+      C.push({t:'info',h:li===LAST?'今天亮燈':'最近一次訊號',big:dt(mk.d[li]),sub:`${li===LAST?'':`距今 ${age} 天・`}當天距歷史高點 ${pc1(X.dd(li)*100)}${grpTx?'<br>'+grpTx:''}`});
+      const dir=hi?g30.x<0:g30.x>0, ok=dir&&pp(g30.p)!=null&&pp(g30.p)<0.05, mid=dir&&pp(g30.p)!=null&&pp(g30.p)<0.15;
+      C.push({t:ok?'good':mid?'warn':'risk',h:ok?'整體有效':mid?'效果偏弱':'不顯著',big:`${pc1(g30.m)} <small>vs 基準 ${pc1(g30.b)}</small>`,
+        sub:`持有 30 天，共 ${g30.n} 次・勝率 ${g30.w.toFixed(0)}%・p ${pFmt(pp(g30.p))}${gx.n>=3?`；不含 ${yr} 年 p ${pFmt(pp(gx.p))}`:''}${hi?'<br>高檔訊號：之後漲得比基準少才算有效':''}`});
+      const hx=HS.map(N=>X.grp(ids,N)).filter(g=>g.n), neg=hx.filter(g=>hi?g.x>=0:g.x<=0).length;
+      let sub3=`持有 7～90 天，超額 ${pc1(Math.min(...hx.map(g=>g.x)))}～${pc1(Math.max(...hx.map(g=>g.x)))}`;
+      // 小+微組在收跌日滿足 0／1／2／3／4 項時，之後 30 天比基準多賺多少（項數越多越好＝四項各有作用，不是湊出來的組合）
+      if(s.id==='strong') sub3+=`<br>小+微組滿足幾項，之後 30 天比基準多賺：${stair(r=>r.g2?r.g2.n:null,'0000','9999').map((x,n)=>`${n} 項 ${pc1(x.x)}`).join('・')}<br>項數越多越好，代表四項各有作用`;
+      C.push({t:neg?'warn':'good',h:neg?'對參數敏感':'參數不敏感',big:neg?`${neg} 個持有週期不如預期`:'每個持有週期都有效',sub:sub3});
+      if(s.fixedAt){ const o=ids.filter(i=>mk.d[i]>s.fixedAt);
+        C.push({t:'warn',h:`樣本外（${dt(s.fixedAt)} 定案後）`,big:`${o.length} 次`,sub:o.length?o.map(i=>{ const x=X.out(30)[i]; return `${dt(mk.d[i]).slice(5)} ${x?pc1(x[0]*100):'進行中 '+pc1((mk.c[LAST]/mk.c[i]-1)*100)}`; }).join('・')+(o.length<5?'<br>次數太少，還不能驗證規則':''):'定案後還沒有訊號'}); }
+      else { const h=Math.floor(ids.length/2), a=X.grp(ids.slice(0,h),30), b=X.grp(ids.slice(h),30), bad=hi?a.x>=0||b.x>=0:a.x<=0||b.x<=0;
+        C.push({t:bad?'warn':'good',h:'時間趨勢',big:`${pc1(a.x)} → ${pc1(b.x)}`,sub:`30 天超額：前 ${a.n} 次（${mk.year[ids[0]]} 起）→ 後 ${b.n} 次（${mk.year[ids[h]]} 起）${bad?'；有一段不如預期':''}`}); }
+      const rk=X.risk(ids,30);
+      if(rk) C.push(hi?{t:'info',h:'亮燈後 30 天內最深跌幅',big:pc1(rk.mae),sub:`${dt(rk.maeD)} 那次；最差的 30 天報酬 ${pc1(rk.worst)}（${dt(rk.worstD)}）`}
+        :{t:'risk',h:'持有中最深浮虧',big:pc1(rk.mae),sub:`${dt(rk.maeD)} 那次，持有 30 天途中；2 倍槓桿約 ${pc1(rk.mae*2)}<br>只做訊號年化 ${pc1(rk.cagr)}（一直持有大盤 ${pc1(rk.bcagr)}）${rk.cagr<rk.bcagr?'，適合當加碼時機，不適合單獨使用':''}`});
+      return `<h2 class="bt-h2" id="${s.id}-concl">總結論</h2>
+        <p class="bt-note">網站即時計算，有新訊號會自動更新。綠＝有利、黃＝要注意、紅＝風險。p 值＝隨機抽同樣多個交易日，平均報酬也有這麼好的機率，小於 0.05 才算顯著。細節見下方「穩健性檢查」。</p>
+        <div class="bt-concl">${C.map((c,k)=>`<div class="bt-cc ${c.t}"><span class="bt-cc-h">${k+1}. ${c.h}</span><b class="num">${c.big}</b><em>${c.sub}</em></div>`).join('')}</div>`;
+    };
+    // 表二精簡版：只列首日收盤（可實際交易），8 個主要欄位；完整 17 欄收在下面
+    const sumCompact=s=>{
+      const S=s.summary.filter(r=>r['評估基準'].startsWith('首日')), Bs=s.summary.filter(r=>r['評估基準'].startsWith('無條件'));
+      const rows=S.map(r=>{ const b=Bs.find(x=>x['持有週期']===r['持有週期'])||{}, n=r['樣本數'];
+        if(!n) return `<tr><td class="r"><b>${r['持有週期']}</b></td><td class="r" colspan="8"><span class="pend">還沒有完成的樣本（${r['未完成']} 次未完成）</span></td></tr>`;
+        const x=r['期望值']-b['期望值'], dw=r['勝率']-b['勝率'];
+        return `<tr><td class="r"><b>${r['持有週期']}</b></td><td class="r">${n}${r['未完成']?`<span class="bt-gap"> +${r['未完成']} 未完成</span>`:''}</td>
+          <td class="r"${heat(dw,25)}>${btFmt(r['勝率'],'pct0')}<span class="bt-gap"> / ${btFmt(b['勝率'],'pct0')}</span></td>
+          <td class="r ${cls(r['期望值'])}">${btFmt(r['期望值'],'pct')}</td><td class="r dim">${btFmt(b['期望值'],'pct')}</td>
+          <td class="r"${heat(x,5)}><b class="${cls(x)}">${btFmt(r2x(x),'pct')}</b></td>
+          <td class="r">${btFmt(r['盈虧比'],'num')}</td><td class="r ${cls(r['最差10%報酬'])}">${btFmt(r['最差10%報酬'],'pct')}</td><td class="r ${cls(r['平均最大跌幅'])}">${btFmt(r['平均最大跌幅'],'pct')}</td></tr>`; }).join('');
+      return `<div class="bt-scroll noterm"><table class="t bt bt-sum"><thead><tr><th class="r">持有週期</th><th class="r">樣本數</th><th class="r">勝率 / 基準</th><th class="r">期望值</th><th class="r">基準</th><th class="r">超額</th><th class="r">盈虧比</th><th class="r">最差 10%</th><th class="r">平均最大跌幅</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <details class="bt-more"><summary>完整表格（17 欄，含兩種事後低點與無條件基準）</summary>${btTable('summary',s.summary,{group:'評估基準'})}</details>`;
+    };
+    const r2x=v=>Math.round(v*100)/100;
+    // 穩健性檢查：分頁（分年度、分盤勢、分時期、參數敏感度、風險指標；強烈落底另有條件拆解）
+    const robustTabs=s=>{
+      const rh=s.regimeHolds||[30,60], panes=[], ids=s.idxs;
+      const th=a=>a.map(([h,c])=>`<th class="${c||'r'}">${h}</th>`).join('');
+      const tbl=(head,body,extra)=>`<div class="bt-scroll noterm"><table class="t bt${extra?' '+extra:''}"><thead><tr>${th(head)}</tr></thead><tbody>${body}</tbody></table></div>`;
+      const gcells=(g,sc)=>g.n?`<td class="r">${g.n}</td><td class="r">${g.w.toFixed(0)}%</td><td class="r">${pc1(g.m)}</td><td class="r dim">${pc1(g.b)}</td><td class="r"${heat(g.x,sc||5)}><b>${pc1(g.x)}</b></td>`:'<td class="r">0</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td>';
+      panes.push(['year','分年度',`<p class="bt-note">基準＝同一年所有交易日。超額為負代表那一年訊號輸給隨便買。${mk.d[0].slice(5)!=='01-01'?`${mk.year[0]} 年資料從 ${+mk.d[0].slice(5,7)} 月開始，全年漲跌只算到該年第一天以後。`:''}</p>
+        ${btTable('byYear',s.byYear,{cols:btRegCols(BT_COLS.byYear.slice(0,3),rh)})}`]);
+      panes.push(['regime','分盤勢',`<p class="bt-note">前三種分類在訊號當天就能判斷；「全年漲跌」要到年底才知道，只能用來理解訊號，不能拿來交易。基準＝同一組別的所有交易日。每組只有個位數到二十幾筆，差距要保守看待。</p>
+        ${btTable('byRegime',s.byRegime,{group:'分類方式',cols:btRegCols(BT_COLS.byRegime.slice(0,3),rh)})}`]);
+      // 分時期：每 5 年一段；強烈落底另外分小台時代、微台時代
+      const y0=mk.year[0], yN=mk.year[LAST], P=[];
+      for(let y=y0;y<=yN;y+=5) P.push([y+4<yN?`${y}～${y+4}`:`${y}～`,`${y}-01-01`,`${y+5}-01-01`]);
+      if(s.id==='strong') P.push(['小台時代（～2024/07/28）','0000',MX_START],['微台時代（2024/07/29～）',MX_START,'9999']);
+      const prow=([l,a,b])=>{ const ii=ids.filter(i=>mk.d[i]>=a&&mk.d[i]<b), pool=X.all.filter(i=>mk.d[i]>=a&&mk.d[i]<b), g=X.grp(ii,30,pool,true), g6=X.grp(ii,60,pool);
+        return `<tr><td class="tx"><b>${l}</b></td>${gcells(g)}<td class="r">${g.n?pFmt(g.p):'—'}</td><td class="r"${g6.n?heat(g6.x,7):''}>${g6.n?pc1(g6.x):'—'}</td></tr>`; };
+      panes.push(['period','分時期',`<p class="bt-note">每 5 年一段${s.id==='strong'?'，另外分成小台時代、微台時代（2024/07/29 微台上市）':''}。基準＝同一段期間的所有交易日；p 值小於 0.05 才算顯著，次數少時參考就好。</p>
+        ${tbl([['期間','tx'],['30天次數'],['勝率'],['平均'],['基準'],['超額'],['p 值'],['60天超額']],P.map(prow).join(''))}`]);
+      // 參數敏感度：換掉參數看超額會不會突然變差
+      const mini=(title,heads,gs)=>`<h3 class="bt-h3">${title}</h3>${tbl(heads.map(h=>[h]),`<tr>${gs.map(g=>`<td class="r"${g&&g.n?heat(g.x,5):''}>${g&&g.n?`<b>${pc1(g.x)}</b><span class="bt-gap"><br>${g.n} 次</span>`:'—'}</td>`).join('')}</tr>`,'bt-sens')}`;
+      let sv=mini('持有天數',HS.map(N=>`${N} 天`),HS.map(N=>X.grp(ids,N)));
+      if(s.lit&&s.lit.length) sv+=mini('冷卻天數（幾個交易日內再亮不重算；持有 30 天）',[1,5,10,20,40].map(c=>c===10?'10 天（採用）':`${c} 天`),[1,5,10,20,40].map(c=>X.grp(X.cool(s.lit,c),30)));
+      const TH=[0,3,5,8,10,15];
+      sv+=mini('訊號當天離歷史高點至少（持有 30 天）',TH.map(t=>`${t}%`),TH.map(t=>X.grp(ids.filter(i=>X.dd(i)<=-t/100),30)));
+      panes.push(['sens','參數敏感度',`<p class="bt-note">格子裡是超額報酬（訊號平均減基準）。把參數換掉，一排數字平順、沒有忽高忽低，代表結果不是剛好挑到某個參數才好看（沒有過度最佳化）；如果只有某一格特別好，那一格很可能是巧合，不要拿來當規則。</p>${sv}`]);
+      // 風險指標
+      const rk=[30,60].map(N=>X.risk(ids,N)).filter(Boolean);
+      const rrow=r=>`<tr><td class="r"><b>${r.N} 天</b></td><td class="r">${r.sh.toFixed(2)}<span class="bt-gap"> / ${r.bsh.toFixed(2)}</span></td><td class="r">${r.pf!=null?r.pf.toFixed(2):'—'}</td>
+        <td class="r">${pc1(r.worst)}<span class="bt-gap"><br>${dt(r.worstD)}</span></td><td class="r">${pc1(r.mae)}<span class="bt-gap"><br>${dt(r.maeD)}</span></td>
+        <td class="r">${pc1(r.mdd)}<span class="bt-gap"> / ${pc1(r.bmdd)}</span></td><td class="r">${pc1(r.cagr)}<span class="bt-gap"> / ${pc1(r.bcagr)}</span></td><td class="r">${r.inMkt.toFixed(0)}%</td></tr>`;
+      panes.push(['risk','風險指標',rk.length?`<p class="bt-note">斜線後面是對照：每筆夏普值對照「隨便哪一天進場」，最大回落、年化對照「一直持有大盤」。<b>每筆夏普值</b>＝平均報酬 ÷ 報酬標準差，越高代表報酬越穩；<b>獲利因子</b>＝所有賺的加總 ÷ 所有賠的加總，大於 2 算好；<b>持有中最深浮虧</b>＝持有期間收盤最低曾經虧多少，決定能開多少槓桿看這個；<b>只做訊號</b>＝只在訊號後持有、其他時間空手（持有中再亮的訊號不重複進場）。</p>
+        ${tbl([['持有'],['每筆夏普'],['獲利因子'],['最差一筆'],['持有中最深浮虧'],['只做訊號最大回落'],['只做訊號年化'],['在場時間']],rk.map(rrow).join(''))}`:'<p class="bt-note">次數太少，不計算。</p>']);
+      // 強烈落底：條件拆解（三組比較、滿足幾項、各項單獨）
+      if(s.id==='strong'){
+        const after=X.all.filter(i=>mk.d[i]>=MX_START);
+        const cmp=[['小台組',r=>r.g3&&r.g3.n===4],['小+微組',r=>r.g2&&r.g2.n===4],['微台組',r=>r.g1&&r.g1.n===4]].map(([l,fn])=>{
+          const ii=X.cool(after.filter(i=>fn(mk.rows[i])),10), g=X.grp(ii,30,after,true);
+          return `<tr><td class="tx"><b>${l} 4 項</b></td>${gcells(g,6)}<td class="r">${g.n?pFmt(g.p):'—'}</td></tr>`; }).join('');
+        const SR=[['小台（2011 起全部）',r=>r.g3?r.g3.n:null,'0000'],['小+微（2011 起全部）',r=>r.g2?r.g2.n:null,'0000'],['小+微（微台上市後）',r=>r.g2?r.g2.n:null,MX_START],['微台（微台上市後）',r=>r.g1?r.g1.n:null,MX_START]];
+        const srow=([l,fn,from])=>`<tr><td class="tx"><b>${l}</b></td>${stair(fn,from,'9999').map(g=>`<td class="r"${g.n?heat(g.x,4):''}>${g.n?`<b>${pc1(g.x)}</b><span class="bt-gap"><br>${g.n} 天</span>`:'—'}</td>`).join('')}</tr>`;
+        const IT=[['期貨逆增','g2','期貨逆增','0000'],['SP 增幅大於 BP','g2','SP','0000'],['小+微多單減少','g2','小+微多單減少','0000'],['小+微加空','g2','小+微加空','0000'],
+          ['小台多單減少','g3','小台多單減少','0000'],['小台加空','g3','小台加空','0000'],
+          ['小台多單減少','g3','小台多單減少',MX_START],['小台加空','g3','小台加空',MX_START],['微台多單減少','g1','微台多單減少',MX_START],['微台加空','g1','微台加空',MX_START]];
+        const irow=([l,k,key,from])=>{ const pool=X.all.filter(i=>mk.d[i]>=from), ii=pool.filter(i=>{ const g=mk.rows[i][k]; return g&&g.items.some(x=>x.startsWith(key)); }), g=X.grp(ii,30,pool);
+          // 期間用底色區分：2011 起（p11）、微台上市後（pmx）
+          return `<tr class="${from==='0000'?'p11':'pmx'}"><td class="tx"><b>${l}</b></td><td class="tx">${from==='0000'?'2011 起':'微台上市後'}</td>${gcells(g,3)}</tr>`; };
+        panes.push(['cond','條件拆解',`<p class="bt-note">四項條件：外資兩項（期貨逆增、SP 增幅大於 BP）＋散戶兩項（多單減少、加空），都只在收跌日判斷。散戶分三組：小台、微台、小+微（小台＋微台÷5，微台口數換算成小台）；強烈落底看微台組和小+微組，小台組只拿來比較。持有 30 天，基準＝同期間所有交易日。</p>
+          <h3 class="bt-h3">三組比較（微台上市後，冷卻 10 個交易日）</h3>${tbl([['組別','tx'],['次數'],['勝率'],['平均'],['基準'],['超額'],['p 值']],cmp)}
+          <p class="bt-note bt-after">試算表小台欄還沒填的日子，小台組不會亮，所以最新一次可能比小+微少。</p>
+          <h3 class="bt-h3">滿足幾項（每個收跌日都算、不冷卻；格子是 30 天超額）</h3>${tbl([['組別','tx'],['0 項'],['1 項'],['2 項'],['3 項'],['4 項']],SR.map(srow).join(''),'bt-sens')}
+          <p class="bt-note bt-after">微台上市以前沒有微台，小台和小+微幾乎是同一組數字（只有每月結算日兩欄的口數不同），前兩列的差別主要在 2024/07 以後。2011 年起全部來看，項數越多、超額越高（一階一階往上），代表四項各有一點作用、疊在一起變強，不是剛好湊出某個組合；微台上市後天數少，中間幾格比較亂，主要看 4 項那一格。四項同時成立的規則是 2026/09/24 看著歷史資料定的，成績可能偏好看，所以另外記錄樣本外（本頁最下方）。</p>
+          <h3 class="bt-h3">各項單獨成立（收跌日）</h3>${tbl([['條件','tx'],['期間','tx'],['天數'],['勝率'],['平均'],['基準'],['超額']],IT.map(irow).join(''))}
+          <p class="bt-note bt-after">外資兩項單獨就有一點效果；散戶的「加空」單獨幾乎沒用，要搭配其他條件才有加分。</p>`]);
+      }
+      const tabs=panes.map(([k,l],j)=>`<button data-k="${k}"${j?'':' class="on"'}>${l}</button>`).join('');
+      return `<div class="bt-rt"><div class="tabs bt-rtabs" data-rt>${tabs}</div>${panes.map(([k,,h],j)=>`<div class="bt-rpane" data-rp="${k}"${j?' hidden':''}>${h}</div>`).join('')}</div>`;
+    };
+    // 樣本外：規則定案日以後的訊號另外記錄
+    const oosSec=s=>{ if(!s.fixedAt) return '';
+      const ids=s.idxs, o=ids.filter(i=>mk.d[i]>s.fixedAt), inS=ids.filter(i=>mk.d[i]<=s.fixedAt);
+      const cell=(i,N)=>{ const x=X.out(N)[i]; return x?`<td class="r"${heat(x[0]*100,10)}><b>${pc1(x[0]*100)}</b></td>`:`<td class="r"><span class="pend">未滿（已 ${mk.days(i,LAST)} 天）</span></td>`; };
+      const low60=i=>{ const j=Math.min(LAST,mk.lastOnOrBefore(mk.t[i]+60)); let m=0; for(let t=i+1;t<=j;t++) m=Math.min(m,mk.c[t]/mk.c[i]-1); return m*100; };
+      const rows=o.slice().reverse().map(i=>`<tr><td class="r"><b>${dt(mk.d[i])}</b></td><td class="r">${fmt(mk.c[i])}</td>${[14,30,60].map(N=>cell(i,N)).join('')}<td class="r">${pc1((mk.c[LAST]/mk.c[i]-1)*100)}</td><td class="r">${i===LAST?'—':pc1(low60(i))}</td></tr>`).join('');
+      const a=X.grp(inS,30), b=X.grp(o,30);
+      return `<h2 class="bt-h2" id="${s.id}-oos">樣本外：規則定案後的實戰紀錄</h2>
+        <p class="bt-note">規則在 <b>${dt(s.fixedAt)}</b> 定案。${s.id==='strong'?'四項原本各自當輔助判斷，當時看著歷史資料才發現四項同時成立時勝率比較高；':''}定案以前的訊號都是「定規則時看得到的」，成績可能偏好看。定案以後的訊號才是真正的檢驗，所以另外記錄、不和歷史混在一起算。</p>
+        ${o.length?`<div class="bt-scroll noterm"><table class="t bt"><thead><tr><th class="r">首日日期</th><th class="r">首日收盤</th><th class="r">14 天</th><th class="r">30 天</th><th class="r">60 天</th><th class="r">至今</th><th class="r">60 天內最深浮虧</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="bt-note">定案後還沒有訊號。</p>'}
+        <p class="bt-note bt-after">持有 30 天：定案前（樣本內）${a.n} 次，平均 ${pc1(a.m)}、勝率 ${a.n?a.w.toFixed(0):'—'}%；定案後（樣本外）已滿 30 天 ${b.n} 次${b.n?`，平均 ${pc1(b.m)}、勝率 ${b.w.toFixed(0)}%`:''}。樣本外累積到 5～10 次以上，才比較能判斷規則是不是真的有效。</p>`;
+    };
     const section=(s,k)=>s.kind==='study'?studySection(s,k):`
       <section id="${s.id}" data-sig="${s.id}"${k?' hidden':''}>
         ${status(s)}
+        ${concl(s)}
         <p class="bt-lead">${lead(s)}</p>
         ${streakSec(s)}
         ${hwSec(s)}
@@ -1517,17 +1691,16 @@ function renderSignals(){
         <p class="bt-note">「—」＝低點就是首日，不適用；「未達成(N天)」＝截至資料最後一天已經過 N 天仍未發生。站回／再跌破費時自前一事件起算。</p>
         ${btTable('events',s.events,{rowId:r=>`ev-${s.id}-${r['首日日期']}`})}
         <h2 class="bt-h2" id="${s.id}-summary">表二　多週期表現與極值統計摘要</h2>
-        <p class="bt-note">只有「首日收盤」可以實際交易；兩種低點是事後才知道的，僅供參考（斜體）。灰字為無條件基準。持有週期未滿的事件不計入，列在「未完成」。</p>
-        ${btTable('summary',s.summary,{group:'評估基準'})}
+        <p class="bt-note">首日收盤進場（可以實際交易）的主要數字；斜線後面、灰字是無條件基準。底色越深代表比基準好（紅）或差（綠）越多。持有週期未滿的事件不計入，列在「未完成」。兩種事後低點（僅供參考）和其他統計在「完整表格」裡。</p>
+        ${sumCompact(s)}
         <h2 class="bt-h2" id="${s.id}-pullbacks">表三　突破前高後回檔 5%／10%／15%／20%</h2>
         <p class="bt-note">回檔＝收盤價相對「突破日起的滾動最高收盤」的跌幅，費時自突破日起算。多個訊號共用同一個突破日時合併成一列。共 ${s.pullbacks.length} 個突破日。</p>
-        ${s.pullbacks.length?btTable('pullbacks',s.pullbacks):'<p class="bt-note">目前沒有已突破前高的事件。</p>'}
-        <h2 class="bt-h2" id="${s.id}-robust">穩健性檢查（持有 ${(s.regimeHolds||[30,60]).join("／")} 天）</h2>
+        ${s.pullbacks.length?btTable('pullbacks',s.pullbacks,{sid:s.id}):'<p class="bt-note">目前沒有已突破前高的事件。</p>'}
+        <h2 class="bt-h2" id="${s.id}-robust">穩健性檢查</h2>
         ${robust(s)}
-        <p class="bt-note">分年度：基準＝同一年所有交易日。超額為負代表那一年訊號輸給隨便買。${mk.d[0].slice(5)!=='01-01'?`${mk.year[0]} 年資料從 ${+mk.d[0].slice(5,7)} 月開始，全年漲跌只算到該年第一天以後。`:''}</p>
-        ${btTable('byYear',s.byYear,{cols:btRegCols(BT_COLS.byYear.slice(0,3),s.regimeHolds||[30,60])})}
-        <p class="bt-note bt-after">分盤勢：前三種分類在訊號當天就能判斷；「全年漲跌」要到年底才知道，只能用來理解訊號，不能拿來交易。基準＝同一組別的所有交易日。每組只有個位數到二十幾筆，差距要保守看待。</p>
-        ${btTable('byRegime',s.byRegime,{group:'分類方式',cols:btRegCols(BT_COLS.byRegime.slice(0,3),s.regimeHolds||[30,60])})}
+        <p class="bt-note">分年度、分盤勢持有 ${(s.regimeHolds||[30,60]).join("／")} 天；分時期、參數敏感度、風險指標${s.id==='strong'?'、條件拆解':''}用來檢查訊號是不是過度最佳化、風險有多大。點下方按鈕切換。</p>
+        ${robustTabs(s)}
+        ${oosSec(s)}
         ${exitSec(s)}
       </section>`;
     // 訊號選擇卡：一張卡一類（強烈落底／BP過熱／BC過熱），點了切換下方內容；同一類有多個燈號時，卡片下方是第二層
@@ -1634,9 +1807,12 @@ function renderSignals(){
       // 研發處「起跌點」：箭頭跟著選的起算訊號換，另外標起跌點（橘色、上方朝下）；s._mark(j) 切換
       const study=s.kind==='study'; let nm=s.name, tops=[], evd=s.idxs.map(i=>mk.d[i]);
       const mcol=s.id==='bp'||study?PURPLE:SIG_COLOR[s.id]||UP;   // BP紅燈用紫色箭頭，與每日籌碼走勢圖一致；BC 系列（高檔）箭頭在上方朝下
-      const mark=j=>{ const X=study&&s.studies&&s.studies[j], ix=X?X.study.sig.map(x=>x.i):s.idxs;
+      // hl：表三點日期跳過來時，那一天的箭頭放大並標「這次」
+      let curJ=0;
+      const mark=(j,hl)=>{ curJ=j; const X=study&&s.studies&&s.studies[j], ix=X?X.study.sig.map(x=>x.i):s.idxs;
         nm=X?X.name:s.name; evd=ix.map(i=>mk.d[i]); tops=X?X.study.tops.map(t=>({d:mk.d[t.P],X:t.X.map(x=>x*100+'%').join('／')})):[];
-        ser.setMarkers(ix.map(i=>s.kind==='high'?{time:mk.d[i],position:'aboveBar',color:mcol,shape:'arrowDown'}:{time:mk.d[i],position:'belowBar',color:mcol,shape:'arrowUp'})
+        const em=i=>mk.d[i]===hl?{size:2,text:'這次',color:'#FBBF24'}:{};
+        ser.setMarkers(ix.map(i=>Object.assign(s.kind==='high'?{time:mk.d[i],position:'aboveBar',color:mcol,shape:'arrowDown'}:{time:mk.d[i],position:'belowBar',color:mcol,shape:'arrowUp'},em(i)))
           .concat(tops.map(t=>({time:t.d,position:'aboveBar',color:TOP_MARK,shape:'arrowDown',text:t.X}))).sort((a,b)=>a.time<b.time?-1:a.time>b.time?1:0)); };
       mark(0); s._mark=j=>{ mark(j); if(typeof summary==='function') summary(iFrom.value||mk.d[0],iTo.value||mk.d[LAST]); };
       ch.timeScale().fitContent();
@@ -1678,6 +1854,11 @@ function renderSignals(){
       [iFrom,iTo].forEach(x=>x.addEventListener('change',()=>{ if(iFrom.value&&iTo.value) setRange(iFrom.value,iTo.value,null); }));
       rgEl.addEventListener('click',e=>{ const a=e.target.closest('[data-jump]'); if(!a) return; e.preventDefault(); jump(a.dataset.jump); });
       el.addEventListener('dblclick',()=>setRange(first,lastD,0));
+      // 表三「對應訊號」點日期：以那天為中心、前後各一年，箭頭放大標「這次」
+      const shift=(d,n)=>new Date((dayNumOf(d)+n)*864e5).toISOString().slice(0,10);
+      s._center=d=>{ let a=shift(d,-365), b=shift(d,365);   // 靠近資料頭尾時，仍維持兩年寬
+        if(b>lastD){ b=lastD; a=shift(lastD,-730); } if(a<first){ a=first; b=shift(first,730); }
+        mark(curJ,d); setRange(a,b,null); };
       const jump=d=>{ const row=$('#ev-'+s.id+'-'+d); if(row){ row.scrollIntoView({behavior:'smooth',block:'center'}); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } };
       summary(first,lastD);
 
@@ -1691,6 +1872,11 @@ function renderSignals(){
       document.querySelector(`[data-scale="${s.id}"]`).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
         ch.priceScale('right').applyOptions({mode:+b.dataset.m}); b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); });
     };
+    // 表三「對應訊號」的日期按鈕：捲到歷史走勢圖，以那天為中心
+    main.addEventListener('click',e=>{ const b=e.target.closest('[data-center]'); if(!b) return;
+      const [id,d]=b.dataset.center.split('|'), s=res.signals.find(x=>x.id===id); if(!s) return;
+      histChart(s); const h=$('#'+id+'-history'); if(h) h.scrollIntoView({behavior:'smooth',block:'start'});
+      if(s._center) s._center(d); });
     const evMade={}, lastSel={};
     const groupOf=id=>GROUPS.findIndex(g=>g[1].includes(id));
     // 第二層按鈕：同一類的燈號（BP過熱：BP過熱紫燈、BP極端過熱紅燈、BP紫爆；BC過熱：BC過熱黃燈、BC極端過熱綠燈、BC紫爆）
@@ -1715,7 +1901,19 @@ function renderSignals(){
     // 導覽列高度會變（手機換行、即時指數晚一點才出現），跟著更新
     setTop(); window.addEventListener('resize',setTop); if(window.ResizeObserver&&navEl) new ResizeObserver(setTop).observe(navEl);
     const onScroll=()=>{ const on=$('#bt-sub').getBoundingClientRect().bottom<navH()+4&&pick.getBoundingClientRect().bottom<navH()+4; sw.classList.toggle('on',on); sw.setAttribute('aria-hidden',on?'false':'true');
-      sw.querySelectorAll('button').forEach(b=>b.tabIndex=on?0:-1); };
+      sw.querySelectorAll('button').forEach(b=>b.tabIndex=on?0:-1); freezeSoon(); };
+    /* 長表格的標題列：表格還沒捲完時，卡在導覽列＋訊號切換列下方（像 Excel 凍結窗格）。
+       表格放在可左右捲動的框裡，CSS sticky 會失效，所以用 translateY 推標題列；推到只剩最後一列時停住 */
+    let frzRaf=0;
+    const freeze=()=>{ frzRaf=0;
+      const top=navH()+(sw.classList.contains('on')?sw.firstElementChild.offsetHeight:0);
+      document.querySelectorAll('section[data-sig]:not([hidden]) table.t.bt').forEach(t=>{ const h=t.tHead; if(!h) return;
+        const r=t.getBoundingClientRect(), b=t.tBodies[0], last=b&&b.rows.length?b.rows[b.rows.length-1].offsetHeight:0;
+        const y=r.height?Math.min(top-r.top, r.height-h.offsetHeight-last):0;
+        // 位移加在每個 th 上（不加在 thead）：手機 Safari 不認 thead 的 z-index，會被左側固定的日期欄蓋住
+        const tf=y>0?`translateY(${y}px)`:''; if(h.dataset.y!==tf){ h.dataset.y=tf; h.querySelectorAll('th').forEach(c=>c.style.transform=tf); h.classList.toggle('frz',y>0); } }); };
+    const freezeSoon=()=>{ if(!frzRaf) frzRaf=requestAnimationFrame(freeze); };
+    window.addEventListener('resize',freezeSoon);
     window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
     // 切換時停在同一個段落（例如表一 → 另一個訊號的表一）；還在頁首就不捲動
     const switchTo=(id,fromBar)=>{
