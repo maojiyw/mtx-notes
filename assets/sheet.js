@@ -8,7 +8,7 @@ window.MTXSheet = (function(){
   'use strict';
   const ID = '1J-vhV9ahpiZejIJ0pz565KBiptDfxJX3';
   const url = sheet => `https://docs.google.com/spreadsheets/d/${ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}`;
-  const CACHE_KEY = 'mtx-sheet-v7', CACHE_MS = 10*60*1000;
+  const CACHE_KEY = 'mtx-sheet-v8', CACHE_MS = 10*60*1000;
 
   // 欄名（去掉空白後比對：先完全相同，再比對結尾）
   const MAIN = {
@@ -16,6 +16,7 @@ window.MTXSheet = (function(){
     fiSpot:'外資現貨買賣超', fiOI:'外資(大小台)期貨未平倉', fiRel:'外資期貨未平倉與結算比', fiDelta:'外資期貨未平倉與前日增減',
     rtLong:'散戶看多', rtShort:'散戶看空', rtLongPct:'多單持倉占比百分位', rtShortPct:'空單持倉占比百分位',
     mxLong:'微台看多', mxShort:'微台看空',
+    mtLong:'小台看多', mtShort:'小台看空',   // 只有小台（AK／AL 欄「散戶 小台看多／看空」）；小+微＝小台＋微台÷5，訊號回測「條件拆解」用
     sigSPQty:'外資SP口數', sigSPAmt:'金額', sigMicro:'微台', sigBoth:'小+微', sig3:'連續三天期貨逆增',
     bcRel:'外資(BC)OP未平倉金額與結算比', bpRel:'外資(BP)OP未平倉金額與結算比',   // BC紫爆／BP紫爆用（結算日歸零，代表上次結算以來的累積）
     note:'每日短評'
@@ -74,7 +75,9 @@ window.MTXSheet = (function(){
       if(up(p[lk],r[lk])) items.push(name+'多單減少');
       if(up(r[sk],p[sk])) items.push(name+'加空');
       return {n:items.length, items}; };
-    return [grp('mxLong','mxShort','微台'), grp('rtLong','rtShort','小+微')];
+    // 第三組（只有小台）不顯示在每日籌碼、也不算強烈落底，只給訊號回測「條件拆解」比較用；小台欄空白時為 null
+    const g3=r.mtLong!=null&&p.mtLong!=null?grp('mtLong','mtShort','小台'):null;
+    return [grp('mxLong','mxShort','微台'), grp('rtLong','rtShort','小+微'), g3];
   }
 
   function build(mainCSV, optCSV){
@@ -105,7 +108,7 @@ window.MTXSheet = (function(){
   }
 
   // 落底訊號在讀取後才計算（不存進快取），改規則不會被舊快取卡住
-  const withSignals = d => { d.rows.forEach((r,i)=>{ const g=dropSignals(r,d.rows[i-1]); r.g1=g&&g[0]; r.g2=g&&g[1]; }); return d; };
+  const withSignals = d => { d.rows.forEach((r,i)=>{ const g=dropSignals(r,d.rows[i-1]); r.g1=g&&g[0]; r.g2=g&&g[1]; r.g3=g&&g[2]; }); return d; };
   let pending=null;
   function load(){
     if(pending) return pending;
