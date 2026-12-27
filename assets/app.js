@@ -709,6 +709,39 @@ function cellHTML(r,[k,,f]){
   }
 }
 
+/* 每日漲跌分類（2026-12 專案決定）：加權指數漲跌幅用固定 % 分七類，不跟波動度調整
+   暴漲 ≥+3%・大漲 +1.5～+3%・小漲 +0.5～+1.5%・平盤 ±0.5% 以內・小跌 −0.5～−1.5%・大跌 −1.5～−3%・暴跌 ≤−3%
+   剛好落在門檻上算比較大的那一類（+0.5% 算小漲、−0.5% 算小跌） */
+const MOVE_CLS=[['暴漲',3,null,'u'],['大漲',1.5,3,'u'],['小漲',0.5,1.5,'u'],['平盤',null,null,'f'],['小跌',-1.5,-0.5,'d'],['大跌',-3,-1.5,'d'],['暴跌',null,-3,'d']];
+const moveClass=p=>p==null?null:p>=3?0:p>=1.5?1:p>=0.5?2:p>-0.5?3:p>-1.5?4:p>-3?5:6;
+// 漲跌幅＝漲跌 ÷ 前一日收盤（前一日收盤＝收盤−漲跌）。不用試算表「加權指數漲跌幅(%)」欄：該欄是除以當天收盤，
+// 門檻附近會分錯類（例：−211.41 點算出 −3.01%，正確是 −2.93%）；也不用兩天收盤相減：2026/6/2、6/3 收盤欄填成和 6/1 相同
+const movePct=r=>r.chg!=null&&r.idx!=null&&r.idx!==r.chg?r.chg/(r.idx-r.chg)*100:null;
+function moveClassHTML(R){
+  const rows=R.filter((r,i)=>i>0&&movePct(r)!=null); if(!rows.length) return '';
+  const by=new Map(); rows.forEach(r=>{ const y=r.date.slice(0,4); if(!by.has(y)) by.set(y,[0,0,0,0,0,0,0]); by.get(y)[moveClass(movePct(r))]++; });
+  const tot=[0,0,0,0,0,0,0]; by.forEach(a=>a.forEach((v,i)=>tot[i]+=v));
+  const years=[...by.keys()].sort().reverse(), N=rows.length;
+  const rng=([,lo,hi],i)=>i===0?'≥ +3%':i===6?'≤ −3%':i===3?'±0.5% 以內':lo>0?`+${lo}～+${hi}%`:`${String(hi).replace('-','−')}～${String(lo).replace('-','−')}%`;
+  // 底色：佔當年交易日的比例，和全部年份平均比；高於平均越多，顏色越鮮明（漲紅、跌綠、平盤藍；暗色背景上透明度越高看起來越亮）
+  const avg=tot.map(v=>v/N), col={u:'239,68,68',d:'16,185,129',f:'96,165,250'};
+  const cell=(v,n,i)=>{ const s=n?v/n:0, x=avg[i]?Math.min(1,Math.max(0,(s/avg[i]-1)/2)):0;
+    return `<td class="r num"${x>0?` style="background:rgba(${col[MOVE_CLS[i][3]]},${(x*.45).toFixed(2)})"`:''}>${v}<em class="mc-pct">${n?(s*100).toFixed(0):0}%</em></td>`; };
+  const L=rows[rows.length-1], Lp=movePct(L), k=moveClass(Lp);
+  return `
+      <section class="sec" id="moves">
+        <div class="sec-h"><h2>每日漲跌分類</h2><p>加權指數漲跌幅，固定 % 分七類・最新 ${L.date.replace(/-/g,'/')} ${Lp>0?'+':''}${Lp.toFixed(2)}% 屬於<b class="mc-${MOVE_CLS[k][3]}">${MOVE_CLS[k][0]}</b></p></div>
+        <div class="card mc-def">${MOVE_CLS.map((c,i)=>`<span class="mc-chip mc-${c[3]}"><b>${c[0]}</b>${rng(c,i)}</span>`).join('')}</div>
+        <p class="tbl-sub" style="margin-top:10px">漲跌幅＝漲跌點數 ÷ 前一日收盤・各年天數・小字＝佔當年交易日比例・有底色＝比例高於全部年份平均，顏色越鮮明＝高越多；沒有底色＝等於或低於平均・剛好落在門檻上的算較大的那一類（例：+0.5% 算小漲）</p>
+        <div class="card"><div class="tscroll"><table class="t mc-t">
+          <thead><tr><th>年份</th>${MOVE_CLS.map(c=>`<th class="r mc-${c[3]}">${c[0]}</th>`).join('')}<th class="r">交易日</th></tr></thead>
+          <tbody>${years.map(y=>{ const a=by.get(y), n=a.reduce((s,v)=>s+v,0); return `<tr><td class="num">${y}</td>${a.map((v,i)=>cell(v,n,i)).join('')}<td class="r num">${n}</td></tr>`; }).join('')}</tbody>
+          <tfoot><tr><td>合計</td>${tot.map((v,i)=>`<td class="r num">${v}<em class="mc-pct">${(v/N*100).toFixed(0)}%</em></td>`).join('')}<td class="r num">${N}</td></tr></tfoot>
+        </table></div>
+        <p class="chart-note">${rows[0].date.replace(/-/g,'/')} – ${L.date.replace(/-/g,'/')}・共 ${N} 個交易日・${years[0]} 年算到最新一天，每天自動更新</p></div>
+      </section>`;
+}
+
 function renderChips(){
   nav('chips');
   const main=$('#main');
@@ -779,7 +812,8 @@ function renderChips(){
         <p class="tbl-sub" id="tblSub"></p>
         <div class="card"><div class="tscroll tall"><table class="t daily" id="dtable"></table></div></div>
         ${data.missing.length?`<p class="chart-note">試算表中找不到這些欄位：${data.missing.join('、')}</p>`:''}
-      </section>`;
+      </section>
+      ${moveClassHTML(R)}`;
 
     /* ---- 明細表 + 日期區間 ---- */
     let cols=colsLoad(), range=[back(182),last];

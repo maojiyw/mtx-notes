@@ -188,6 +188,23 @@ footer{margin-top:36px;padding-top:18px;border-top:1px solid var(--line);color:v
 .sg-g1,.sg-other{color:#FBBF24}
 .sg-g2{color:#F87171}
 .pill.strong{color:#fff;background:#DC2626;border-color:#DC2626;font-weight:700}
+/* 每日漲跌分類（每日籌碼頁最下方）：漲紅、跌綠、平盤灰藍 */
+.mc-u{color:#F87171}
+.mc-d{color:#34D399}
+.mc-f{color:#93C5FD}
+.sec-h p b.mc-u,.sec-h p b.mc-d,.sec-h p b.mc-f{margin-left:4px}
+.mc-def{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
+.mc-chip{display:inline-flex;align-items:baseline;gap:6px;font-size:12.5px;font-family:var(--mono);color:var(--muted);border:1px solid var(--line2);border-radius:999px;padding:3px 11px;white-space:nowrap}
+.mc-chip b{font-family:var(--sans,inherit);font-size:13px}
+.mc-chip.mc-u b{color:#F87171}
+.mc-chip.mc-d b{color:#34D399}
+.mc-chip.mc-f b{color:#93C5FD}
+.mc-t td,.mc-t th{white-space:nowrap}
+.mc-t th.mc-u{color:#F87171}
+.mc-t th.mc-d{color:#34D399}
+.mc-t th.mc-f{color:#93C5FD}
+.mc-t .mc-pct{display:block;font-style:normal;font-size:10.5px;color:var(--muted);line-height:1.2}
+.mc-t tfoot td{font-weight:600;border-top:1px solid var(--line2)}
 
 /* ---------- feature tabs & cards ---------- */
 .nav-tabs{display:flex;gap:6px;margin-left:auto}
