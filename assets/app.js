@@ -1027,7 +1027,7 @@ function btStats(mk,B){
 }
 const pc1 = v => { if(v==null||isNaN(v)) return '—'; if(Math.abs(v)<0.05) v=0; return `<span class="${cls(v)}">${sign(v)}${v.toFixed(1)}%</span>`; };
 const pFmt = p => p==null?'—':p<0.01?'&lt;0.01':p.toFixed(2);
-// 熱度底色：正值紅、負值綠（本站紅漲綠跌），越大越深；scale＝最深時的數值
+// 熱度底色：正值紅、負值綠（本站紅漲綠跌），越大顏色越鮮明（暗色背景上透明度越高看起來越亮）；scale＝最鮮明時的數值
 const heat = (v,scale) => v==null||isNaN(v)?'':` style="background:${v>0?'rgba(239,68,68,':'rgba(16,185,129,'}${Math.min(.42,Math.abs(v)/scale*.42).toFixed(2)})"`;
 // 穩健性檢查分頁、表三「對應訊號」顯示切換（所有訊號共用）
 document.addEventListener('click',e=>{
@@ -1691,7 +1691,7 @@ function renderSignals(){
         <p class="bt-note">「—」＝低點就是首日，不適用；「未達成(N天)」＝截至資料最後一天已經過 N 天仍未發生。站回／再跌破費時自前一事件起算。</p>
         ${btTable('events',s.events,{rowId:r=>`ev-${s.id}-${r['首日日期']}`})}
         <h2 class="bt-h2" id="${s.id}-summary">表二　多週期表現與極值統計摘要</h2>
-        <p class="bt-note">首日收盤進場（可以實際交易）的主要數字；斜線後面、灰字是無條件基準。底色越深代表比基準好（紅）或差（綠）越多。持有週期未滿的事件不計入，列在「未完成」。兩種事後低點（僅供參考）和其他統計在「完整表格」裡。</p>
+        <p class="bt-note">首日收盤進場（可以實際交易）的主要數字；斜線後面、灰字是無條件基準。底色越鮮明代表比基準好（紅）或差（綠）越多，沒有底色＝和基準差不多。持有週期未滿的事件不計入，列在「未完成」。兩種事後低點（僅供參考）和其他統計在「完整表格」裡。</p>
         ${sumCompact(s)}
         <h2 class="bt-h2" id="${s.id}-pullbacks">表三　突破前高後回檔 5%／10%／15%／20%</h2>
         <p class="bt-note">回檔＝收盤價相對「突破日起的滾動最高收盤」的跌幅，費時自突破日起算。多個訊號共用同一個突破日時合併成一列。共 ${s.pullbacks.length} 個突破日。</p>
