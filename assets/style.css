@@ -433,6 +433,47 @@ table.t.bt tr.flash td{animation:btflash 1.6s ease-out}
 .bt-details summary{cursor:pointer;color:var(--text);font-size:15px;font-weight:600}
 .bt-details ul{margin:10px 0 0 18px;display:flex;flex-direction:column;gap:4px}
 @media (max-width:900px){ .bt-status .dgrid{grid-template-columns:1fr 1fr} }
+/* 訊號回測改版（2026-12-23）：總結論卡、表二精簡、穩健性檢查分頁、表三對應訊號 */
+.bt-concl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:6px 0 14px}
+.bt-cc{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line2);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.bt-cc.good{border-left-color:#22C55E}
+.bt-cc.warn{border-left-color:#FBBF24}
+.bt-cc.risk{border-left-color:#EF4444}
+.bt-cc.info{border-left-color:#60A5FA}
+.bt-cc-h{font-size:12.5px;color:var(--muted);font-weight:600}
+.bt-cc b{font-size:19px;font-weight:700}
+.bt-cc b small{font-size:12px;font-weight:500;color:var(--muted)}
+.bt-cc em{font-style:normal;font-size:12px;color:#AEB7C7;line-height:1.6}
+.bt-gap{color:var(--muted);font-size:11px}
+table.t.bt td.dim{color:var(--muted)}
+.bt-more{margin-top:8px}
+.bt-more summary{cursor:pointer;color:#93C5FD;font-size:13px;margin-bottom:8px}
+.bt-rt{margin-top:6px}
+.bt-rtabs{display:inline-flex;flex-wrap:wrap;margin-bottom:10px}
+.bt-rtabs button{font-size:13px;padding:5px 12px}
+.bt-h3{font-size:14px;font-weight:600;margin:16px 0 6px;color:var(--text)}
+table.t.bt.bt-sens th,table.t.bt.bt-sens td{text-align:center}
+table.t.bt.bt-sens td:first-child{text-align:left}
+table.t.bt.bt-sens.bt-sens tbody tr:only-child td:first-child{text-align:center;position:static;background:transparent}
+/* 條件拆解「各項單獨成立」：2011 起（藍）、微台上市後（紫）用不同底色 */
+table.t.bt tr.p11 td{background:rgba(96,165,250,.07)}
+table.t.bt tr.pmx td{background:rgba(168,85,247,.10)}
+table.t.bt tr.p11 td:first-child{background:#1A2436}
+table.t.bt tr.pmx td:first-child{background:#211B33}
+table.t.bt tr.p11 td:nth-child(2){color:#93C5FD}
+table.t.bt tr.pmx td:nth-child(2){color:#C4B5FD}
+table.t.bt.pb-t td.pg0{background:rgba(96,165,250,.07)}
+table.t.bt.pb-t th.pg0{background:#222C3F}
+table.t.bt.pb-t .pgs{border-left:1px solid var(--line2)}
+/* 長表格標題列凍結：app.js 的 freeze 用 translateY 把 thead 推到導覽列／訊號切換列下方 */
+table.t.bt thead th{position:relative;z-index:4}
+table.t.bt thead th:first-child{position:sticky;z-index:5}
+table.t.bt thead.frz th{box-shadow:0 1px 0 var(--line2),0 6px 10px -6px rgba(0,0,0,.6)}
+table.t.bt.pb-t .pbsig{display:none}
+.pb-wrap.pb-show table.t.bt.pb-t .pbsig{display:table-cell}
+table.t.bt.pb-t td.pbsig{white-space:normal;min-width:180px;max-width:320px}
+.bt-dchip{font:inherit;font-size:12px;font-family:var(--mono);color:#93C5FD;background:rgba(96,165,250,.1);border:1px solid rgba(96,165,250,.35);border-radius:6px;padding:1px 6px;margin:2px 3px 2px 0;cursor:pointer}
+.bt-dchip:hover{background:rgba(96,165,250,.22);color:#fff}
 @media (max-width:560px){
   .nav-tabs .tab-signals .lbl{display:none}
   .bt-lead{font-size:14.5px}
@@ -593,8 +634,8 @@ table.t.bt.jt td .pend{margin-left:6px}
 .fold[open]>summary .fold-last{display:none}
 table.t.bt.jt tr.jhold td{color:var(--muted)}
 /* 訊號回測表一：預設只顯示主要欄位，展開後欄位標題旁的 ◂ 可逐一隱藏 */
-.ev-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 8px}
-.ev-ctl .bt-note{margin:0}
+.ev-ctl,.pb-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 8px}
+.ev-ctl .bt-note,.pb-ctl .bt-note{margin:0}
 table.ev-t .ev-x{font:inherit;font-size:11px;line-height:1;color:var(--muted);background:none;border:1px solid var(--line2);border-radius:5px;padding:2px 4px;margin-left:5px;cursor:pointer;vertical-align:1px}
 table.ev-t .ev-x:hover{color:var(--text);border-color:var(--muted)}
 /* 手機：表一欄位縮窄、標題可換行，預設 7 欄不用左右滑 */

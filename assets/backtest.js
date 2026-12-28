@@ -227,11 +227,12 @@ window.MTXBacktest = (function(){
   }
   /* ---------- 訊號定義（可擴充） ---------- */
   const SIGNALS = [
-    { id: 'strong', name: '強烈落底', label: '強烈落底', desc: '收跌日，落底訊號任一組 4 項全部滿足（每日籌碼頁同一套規則，網站自算）', kind: 'low',
+    // fixedAt：規則定案日（2026-12-23 專案決定：強烈落底四項同時成立的規則 2026-09-24 定案），之後的訊號是樣本外，頁面另外列出
+    { id: 'strong', name: '強烈落底', label: '強烈落底', desc: '收跌日，落底訊號任一組 4 項全部滿足（每日籌碼頁同一套規則，網站自算）', kind: 'low', fixedAt: '2026-09-24',
       // 2026-11-26 起改用網站自算（sheet.js 的 dropSignals），不再讀試算表 BE 欄；2011 年以來逐日與 BE 欄一致
       detect(ctx){ const raw = []; ctx.mk.rows.forEach((r, i) => { if((r.g1 && r.g1.n === 4) || (r.g2 && r.g2.n === 4)) raw.push(i); });
         const kept = dedupe(raw, COOLDOWN);
-        return { raw: raw.length, kept, removed: raw.filter(i => !kept.includes(i)).map(i => ctx.mk.d[i]).sort().reverse() }; } },
+        return { raw: raw.length, kept, lit: raw, removed: raw.filter(i => !kept.includes(i)).map(i => ctx.mk.d[i]).sort().reverse() }; } },
     // turn: true＝另算「第一次穩定 100%」、走勢、出場方式比較（BP紅燈，以及照它的模式算的研發處訊號）
     { id: 'bp', name: 'BP極端過熱紅燈', label: 'BP極端過熱紅燈（前 2%）', desc: '外資 BP 金額達到當天以前所有資料的前 2%，逐日判斷', kind: 'low', col: '外資 BP 金額', pct: 0.02, turn: true,
       detect(ctx){
@@ -604,7 +605,9 @@ window.MTXBacktest = (function(){
       // 研發處「BP過熱紫燈連續 5 天」：中斷容許 0／3／5 天、從首日或第 5 個亮燈日進場的比較
       const streak = sig.streak ? streakStudy(mk, det.lit, sig.streak.K, sig.streak.gap, sig.streak.gaps, base, S) : null;
       return { id: sig.id, name: sig.name, label: sig.label, desc: sig.desc || '', raw: det.raw, count: det.kept.length, removed: det.removed, idxs: det.kept,
-        holds, regimeHolds, turn, paths, exits, flatCmp, hw, streak, lab: sig.lab, why: sig.why, kind: sig.kind, col: sig.col, pct: sig.pct, ...res };
+        holds, regimeHolds, turn, paths, exits, flatCmp, hw, streak, lab: sig.lab, why: sig.why, kind: sig.kind, col: sig.col, pct: sig.pct, fixedAt: sig.fixedAt || null,
+        // lit：每個亮燈日（mk 的索引，冷卻前），給「參數敏感度」換冷卻天數用；BP紅燈的 lit 是 BP 序列的索引，不提供
+        lit: sig.id === 'bp' || !det.lit || sig.streak ? null : det.lit, ...res };
     });
     // 研發處「起跌點」：BP紅燈與 BP過熱紫燈連續 3／5／10 天，一律從 BP紅燈「第一次穩定 100%」那天（第 S 天）起算（把連續紫燈當成 BP紅燈的概念；資料太少、算不出 S 時不算）
     const red = signals.find(s => s.id === 'bp'), S0 = red && red.turn && red.turn.stable;
