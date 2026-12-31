@@ -813,3 +813,8 @@ body[data-page="dash"] .nav-tabs .tab-dash .lbl-long{display:inline}
 #notes.nfull .nbody{display:block}
 /* 走勢表下方的定義清單 */
 ul.bt-defs{padding-left:18px;display:grid;gap:3px}
+
+/* 最新一天還沒填的資料（空白，或和前一個交易日完全相同） */
+.unfilled{margin:12px 0;padding:9px 12px;border-left:3px solid var(--amber);border-radius:6px;background:rgba(245,158,11,.1);font-size:13px;line-height:1.7}
+.unfilled b{color:var(--amber);font-weight:600}
+small.pend{font-size:.9em;font-weight:500}

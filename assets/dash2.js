@@ -272,10 +272,11 @@ function vOverview(){
     return `<a class="v2-li${s.on?' on':''}" href="#/signals/${id}" style="--sc:${sigColor(id)}"><i class="v2-dot"></i><b>${LNAME[id]}</b><span>${s.txt}</span>${p==null?'<em></em>':`<em class="num">${p<0?'負值':p.toFixed(0)+'%'}</em>`}</a>`; }).join('')).join('');
   const POSK=['bp','sp','bc','sc','bpRel','bcRel','fiRel','mxLong','mxShort','vol','m_ratio'];
   const posRows=POSK.map(k=>{ const I=indOf(k), st=stats(I); if(!st) return '';
-    return `<a class="v2-pos" href="#/chips/${k}"><span>${I.n}${st.L.t<L.date?` <small class="v2-stale" title="${md(L.date)} 尚未填入，顯示 ${md(st.L.t)} 的位置">${md(st.L.t)}</small>`:''}</span>${posBar(st.top)}<b class="num">${topTxt(st.top)}</b></a>`; }).join('');
+    return `<a class="v2-pos" href="#/chips/${k}"><span class="v2-pn"><i>${I.n}</i>${st.L.t<L.date?` <small class="v2-stale" title="${md(L.date)} 尚未填入，顯示 ${md(st.L.t)} 的位置">${md(st.L.t)}</small>`:''}</span>${posBar(st.top)}<b class="num">${topTxt(st.top)}</b></a>`; }).join('');
   const ev=buildEvents().slice(0,14);
   $('#view').innerHTML=head('總覽',`資料更新至 ${ymd(L.date)}（${weekday(L.date)}）・每日籌碼試算表即時讀取`,
       `<span class="v2-badge">${D.reviews[0].position}</span><a class="v2-btn" href="${U.reviewUrl(D.reviews[0])}">最新復盤：${esc(D.reviews[0].title)} →</a>`)+`
+    ${U.unfilledNote(ST.d)}
     <section class="v2-kpis">${kpis}</section>
     <section class="v2-cols">
       <div class="v2-card"><div class="v2-ch"><b>今日燈號</b><a href="#/signals">訊號 →</a></div><div class="v2-cb">${lights}<p class="v2-note">百分比＝今天達到亮燈門檻的幾 %</p></div></div>
@@ -640,6 +641,22 @@ document.addEventListener('keydown',e=>{
   }
 });
 
+/* ---------- 資料：第一次讀取，以及切回分頁時試算表有更新（S.watch） ---------- */
+function setData(d,M){
+  ST.d=d; ST.M=M; ST.L=d.rows[d.rows.length-1]; ST.lights=U.dashLights(d);
+  ST.events=null; ST.bt=null; IND.forEach(I=>{ delete I._s; });   // 由舊資料算出來的快取
+}
+// 用新資料重畫目前的畫面：分類、項目、懸浮視窗、捲動位置都維持原樣。讀取失敗就留著原本的畫面
+function refresh(){
+  Promise.all([S.load(), U.loadMargin().catch(()=>ST.M)]).then(([d,M])=>{
+    const SEL=['#view','#lp','#det'], top=SEL.map(s=>{ const e=$(s); return e?e.scrollTop:0; }), y=window.scrollY, pop=ST.pop;
+    setData(d,M); ST.area=null; sidebar(); render();
+    SEL.forEach((s,i)=>{ const e=$(s); if(e&&!pop) e.scrollTop=top[i]; });
+    window.scrollTo({top:y,behavior:'instant'});
+    if(pop){ openPop('#/'+pop.a+'/'+encodeURIComponent(pop.id)); const e=$('#pop .v2-pop-b'); if(e) e.scrollTop=top[2]; }
+  }).catch(()=>{});
+}
+
 /* ---------- 啟動 ---------- */
 applyTheme();
 sidebar();
@@ -647,10 +664,11 @@ sidebar();
 if('scrollRestoration' in history) history.scrollRestoration='manual';   // 捲動位置由 render 自己還原
 U.onQuote(q=>{ ST.q=q; paintIdx(); });   // 左上角加權指數：即時報價（盤中每 15 秒）
 Promise.all([S.load(), U.loadMargin().catch(()=>null)]).then(([d,M])=>{
-  ST.d=d; ST.M=M; ST.L=d.rows[d.rows.length-1]; ST.lights=U.dashLights(d);
+  setData(d,M);
   sidebar(); render();
   window.addEventListener('hashchange',()=>{ ST.nav++; render(); });
   MQ.addEventListener('change',()=>{ ST.area=null; render(); });   // 電腦版與手機版互換（轉向、調整視窗）：重畫版面
   window.__v2=ST;   // 方便在主控台檢查
+  S.watch(refresh);
 }).catch(e=>{ $('#view').innerHTML=`<p class="v2-empty">暫時讀不到每日籌碼試算表（${esc(e.message)}），請稍後重新整理。</p>`; });
 })();

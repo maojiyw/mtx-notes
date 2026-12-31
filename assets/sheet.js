@@ -8,7 +8,10 @@ window.MTXSheet = (function(){
   'use strict';
   const ID = '1J-vhV9ahpiZejIJ0pz565KBiptDfxJX3';
   const url = sheet => `https://docs.google.com/spreadsheets/d/${ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}`;
-  const CACHE_KEY = 'mtx-sheet-v8', CACHE_MS = 10*60*1000;
+  const CACHE_KEY = 'mtx-sheet-v9', CACHE_MS = 10*60*1000;
+  // 只抓最近 10 列（約 7 KB，完整資料約 1.2 MB）：切回分頁時用來判斷試算表有沒有更新
+  const RECENT = '&tq='+encodeURIComponent('select * order by A desc limit 10');
+  const recent = urls => Promise.all(urls.map(u=>fetch(u+RECENT,{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); }))).then(a=>a.join('\n'));
 
   // 欄名（去掉空白後比對：先完全相同，再比對結尾）
   const MAIN = {
@@ -80,6 +83,26 @@ window.MTXSheet = (function(){
     return [grp('mxLong','mxShort','微台'), grp('rtLong','rtShort','小+微'), g3];
   }
 
+  /* 最新一天還沒填的欄位：空白，或和前一個交易日完全相同（新增一列時往下複製、還沒改成當天的數字）。
+     整組（含用公式算出來的欄位）清成空白，各頁就會顯示最近一個有資料的日子並標「尚未填入」，不會把前一天的數字當成今天的。
+     只看最新一天：歷史上真的有相同的日子（例如 2018 年以前的週六補班日沒有法人資料） */
+  const GROUPS = [
+    {k:'opt', n:'外資選擇權', key:['bp','bc','sp'], all:['bc','sc','bp','sp','bcsc','bpsp','bpQty','spQty','bcRel','bpRel']},
+    {k:'fut', n:'外資期貨', key:['fiOI'], all:['fiOI','fiRel','fiDelta']},
+    {k:'retail', n:'散戶多空', key:['mxLong','mxShort'], all:['mxLong','mxShort','rtLong','rtShort','mtLong','mtShort','rtLongPct','rtShortPct']},
+    {k:'spot', n:'外資現貨', key:['fiSpot'], all:['fiSpot']},
+    {k:'vol', n:'成交金額', key:['vol'], all:['vol']}
+  ];
+  function blankUnfilled(rows){
+    const r=rows[rows.length-1], p=rows[rows.length-2], out=[]; if(!r||!p) return out;
+    GROUPS.forEach(g=>{
+      const blank=g.key.every(k=>r[k]==null), same=!blank&&g.key.every(k=>r[k]!=null&&r[k]===p[k]);
+      if(!blank&&!same) return;
+      g.all.forEach(k=>{ r[k]=null; }); out.push({k:g.k,n:g.n,same});
+    });
+    return out;
+  }
+
   function build(mainCSV, optCSV){
     const A=parseCSV(mainCSV), B=parseCSV(optCSV);
     const ca=colMap(A[0],MAIN), cb=colMap(B[0],OPT);
@@ -101,22 +124,28 @@ window.MTXSheet = (function(){
     }
     rows.sort((a,b)=>a.date<b.date?-1:1);
     rows.forEach(r=>{ const wd=new Date(r.date+'T00:00:00Z').getUTCDay(); if(r.date>='2019-01-01'&&(wd===0||wd===6)) warnings.push(`週末日期（可能打錯）：${r.date}`); });
-    // Sheet1 的外資 BP 金額序列（BP 紅燈逐日排名用，只取有數值的日子）
-    const bpSeries=[...opt.entries()].filter(([,o])=>o.bp!=null).map(([date,o])=>({date,bp:o.bp})).sort((a,b)=>a.date<b.date?-1:1);
+    const unfilled=blankUnfilled(rows), noOpt=unfilled.some(u=>u.k==='opt')?rows[rows.length-1].date:null;
+    // Sheet1 的外資 BP 金額序列（BP 紅燈逐日排名用，只取有數值的日子；最新一天還沒填就不算）
+    const bpSeries=[...opt.entries()].filter(([t,o])=>o.bp!=null&&t!==noOpt).map(([date,o])=>({date,bp:o.bp})).sort((a,b)=>a.date<b.date?-1:1);
     const missing=[...Object.entries(ca),...Object.entries(cb)].filter(([,i])=>i<0).map(([k])=>MAIN[k]||OPT[k]);
-    return {rows, bpSeries, warnings, missing, fetchedAt:Date.now()};
+    return {rows, bpSeries, warnings, missing, unfilled, fetchedAt:Date.now()};
   }
 
   // 落底訊號在讀取後才計算（不存進快取），改規則不會被舊快取卡住
   const withSignals = d => { d.rows.forEach((r,i)=>{ const g=dropSignals(r,d.rows[i-1]); r.g1=g&&g[0]; r.g2=g&&g[1]; r.g3=g&&g[2]; }); return d; };
-  let pending=null;
+  let pending=null, seen=null, seenM=null;   // seen／seenM：目前畫面上的資料對應的「最近 10 列」（每日籌碼／信用交易）
+  const DAILY = [url('工作表1'), url('Sheet1')];
+  // 手動重新整理就不用暫存（換頁才用），改完試算表按重新整理一定讀到最新的
+  const reloaded = () => { try{ return performance.getEntriesByType('navigation')[0].type==='reload'; }catch(e){ return false; } };
   function load(){
     if(pending) return pending;
-    try{ const c=JSON.parse(sessionStorage.getItem(CACHE_KEY)||'null'); if(c&&Date.now()-c.fetchedAt<CACHE_MS) return pending=Promise.resolve(withSignals(c)); }catch(e){}
-    pending = Promise.all([fetch(url('工作表1')), fetch(url('Sheet1'))])
+    try{ const c=JSON.parse(sessionStorage.getItem(CACHE_KEY)||'null'); if(c&&!reloaded()&&Date.now()-c.fetchedAt<CACHE_MS){ seen=c.seen||null; return pending=Promise.resolve(withSignals(c)); } }catch(e){}
+    const rec=recent(DAILY).catch(()=>null);
+    pending = Promise.all(DAILY.map(u=>fetch(u)))
       .then(rs=>{ rs.forEach(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); }); return Promise.all(rs.map(r=>r.text())); })
       .then(([a,b])=>{ if(/^\s*</.test(a)) throw new Error('試算表無法公開讀取'); const d=build(a,b); if(!d.rows.length) throw new Error('沒有讀到資料');
-        try{ sessionStorage.setItem(CACHE_KEY, JSON.stringify(d)); }catch(e){}
+        const save=()=>{ try{ sessionStorage.setItem(CACHE_KEY, JSON.stringify(d)); }catch(e){} }; save();
+        rec.then(t=>{ d.seen=seen=t; save(); });   // 不等它，先顯示畫面
         return withSignals(d); })
       .catch(e=>{ pending=null; throw e; });
     return pending;
@@ -152,10 +181,11 @@ window.MTXSheet = (function(){
      --------------------------------------------------------------- */
   const MARGIN_ID = '10ZWlFv1Yg5M1-1SWKuZ441YFYjxZ56K64x1XlUn7LCE';
   const ETF_NAMES = { '00685L':'群益臺灣加權正2', '00631L':'元大台灣50正2' };
+  const MARGIN_URL=`https://docs.google.com/spreadsheets/d/${MARGIN_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('信用交易')}`;
   let marginPending=null;
   function loadMargin(){
     if(marginPending) return marginPending;
-    const u=`https://docs.google.com/spreadsheets/d/${MARGIN_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('信用交易')}`;
+    const u=MARGIN_URL; recent([u]).then(t=>{ seenM=t; }).catch(()=>{});
     return marginPending=fetch(u,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); }).then(t=>{
       const [head,...rows]=parseCSV(t), H=head.map(norm), at=n=>H.indexOf(norm(n));
       const v=(r,n)=>{ const i=at(n); if(i<0) return null; const s=String(r[i]||'').replace(/,/g,'').trim(); return s===''?null:/^\(.*\)$/.test(s)?-s.slice(1,-1):+s; };   // 括號＝負數（會計格式）
@@ -175,6 +205,28 @@ window.MTXSheet = (function(){
       return {updated:last.replace(/-/g,'/'), ratio, credit, etfs};
     }).catch(e=>{ marginPending=null; throw e; });
   }
-  return { load, asChips, bpRedLine, bpRedDays, loadMargin, sheetUrl:`https://docs.google.com/spreadsheets/d/${ID}/edit`,
+  /* 切回分頁（或從別的視窗切回瀏覽器）時檢查試算表有沒有更新；有更新就清掉暫存並呼叫 onChange，由各頁重新 load()。
+     先比對最近 10 列，沒有變就不下載完整資料；30 秒內不重複檢查。離線或讀取失敗就維持原本的畫面，下次切回來再試 */
+  let checking=false, lastCheck=0;
+  async function changed(){
+    if(checking||!pending||Date.now()-lastCheck<30*1000) return false;
+    checking=true; lastCheck=Date.now();
+    try{
+      const [a,b]=await Promise.all([recent(DAILY), marginPending?recent([MARGIN_URL]):null]);
+      const day=a!==seen, mar=b!=null&&b!==seenM;
+      if(day){ pending=null; try{ sessionStorage.removeItem(CACHE_KEY); }catch(e){} }
+      if(mar) marginPending=null;
+      return day||mar;
+    }catch(e){ return false; }
+    finally{ checking=false; }
+  }
+  function watch(onChange){
+    lastCheck=Date.now();
+    const go=()=>{ if(document.visibilityState==='visible') changed().then(c=>{ if(c) onChange(); }); };
+    document.addEventListener('visibilitychange',go);
+    window.addEventListener('focus',go);
+    window.addEventListener('pageshow',e=>{ if(e.persisted) go(); });   // 手機「上一頁」回到保留的畫面
+  }
+  return { load, watch, asChips, bpRedLine, bpRedDays, loadMargin, sheetUrl:`https://docs.google.com/spreadsheets/d/${ID}/edit`,
            marginSheetUrl:`https://docs.google.com/spreadsheets/d/${MARGIN_ID}/edit` };
 })();
