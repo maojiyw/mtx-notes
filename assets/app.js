@@ -233,17 +233,19 @@ function dailyCard(el){
   S.load().then(d=>{
     const R=d.rows, L=R[R.length-1], P=R[R.length-2]||{};
     const lastStrong=[...R].reverse().find(isStrong);
+    const F=latest(R,'fiRel').r, FT=latest(R,'fiRel').tag, X=latest(R,'fiSpot'), B=latest(R,'bp'), M=latest(R,'mxLong');
     const cell=(k,v,sub,c='')=>`<div><span>${k}</span><b class="num ${c}">${v}</b>${sub?`<em>${sub}</em>`:''}</div>`;
     el.innerHTML = head + `
       <div class="eyebrow">資料更新至 ${L.date.replace(/-/g,'/')}（${weekday(L.date)}）</div>
       <div class="hero-price"><span class="px num ${cls(L.chg)}">${n2(L.idx)}</span><span class="ch num ${cls(L.chg)}">${sign(L.chg)}${n2(L.chg)}（${sign(L.pct)}${L.pct==null?'—':L.pct.toFixed(2)}%）</span><span class="badge">加權指數收盤</span></div>
       <div class="dgrid">
-        ${cell('外資期貨（相對結算）',n0(L.fiRel)+' 口','較前日 '+(L.fiDelta==null?'—':sign(L.fiDelta)+fmt(L.fiDelta,0)),cls(L.fiRel))}
-        ${cell('外資現貨',sign(L.fiSpot)+n2(L.fiSpot)+' 億','',cls(L.fiSpot))}
-        ${cell('外資 BP 金額',n0(L.bp),'BC '+n0(L.bc)+'・SC '+n0(L.sc))}
-        ${cell('微台多單／空單',n0(L.mxLong)+'／'+n0(L.mxShort),'多單較前日 '+(P.mxLong==null||L.mxLong==null?'—':sign(L.mxLong-P.mxLong)+fmt(L.mxLong-P.mxLong,0)))}
+        ${cell('外資期貨（相對結算）'+FT,n0(F.fiRel)+' 口','較前日 '+(F.fiDelta==null?'—':sign(F.fiDelta)+fmt(F.fiDelta,0)),cls(F.fiRel))}
+        ${cell('外資現貨'+X.tag,sign(X.r.fiSpot)+n2(X.r.fiSpot)+' 億','',cls(X.r.fiSpot))}
+        ${cell('外資 BP 金額'+B.tag,n0(B.r.bp),'BC '+n0(B.r.bc)+'・SC '+n0(B.r.sc))}
+        ${cell('微台多單／空單'+M.tag,n0(M.r.mxLong)+'／'+n0(M.r.mxShort),'多單較前日 '+(M.p.mxLong==null||M.r.mxLong==null?'—':sign(M.r.mxLong-M.p.mxLong)+fmt(M.r.mxLong-M.p.mxLong,0)))}
       </div>
       <div class="sigs"><span class="sigs-h">今日訊號</span>${sigPills(L)}${lastStrong?`<span class="sigs-last">最近強烈落底 <b class="num">${lastStrong.date.replace(/-/g,'/')}</b></span>`:''}</div>
+      ${unfilledNote(d)}
       <div class="ctas"><a class="cta amber" href="chips.html">看每日籌碼 →</a></div>`;
   }).catch(()=>{
     el.innerHTML = head + `<p style="color:var(--muted);margin-top:10px">暫時讀不到籌碼試算表，請稍後再試。</p><div class="ctas"><a class="cta amber" href="chips.html">前往每日籌碼 →</a></div>`;
@@ -679,6 +681,15 @@ const SIG_PILL = {strong:'r strong', g1:'a', g2:'r', other:'a'};
 const sigPills = r => { const s=sigItems(r); return s.length?s.map(x=>`<span class="pill ${SIG_PILL[x.k]}"${x.k==='g1'?' title="微台組"':x.k==='g2'?' title="小+微組"':''}>${x.t}</span>`).join(''):'<span class="pill">無落底訊號</span>'; };
 const sigSpans = (r,sep) => sigItems(r).map(x=>`<span class="sg-${x.k}">${x.t}</span>`).join(sep);
 const n0 = v => v==null?'—':fmt(v,0);
+/* 最新一天還沒填的欄位（sheet.js 的 blankUnfilled）：顯示最近一個有資料的日子，並用橘色標出日期 */
+function latest(R,k){
+  const L=R[R.length-1]; let i=R.length-1; while(i>=0&&R[i][k]==null) i--;
+  const r=i<0?{}:R[i]; let j=i-1; while(j>=0&&R[j][k]==null) j--;
+  return {r, p:j<0?{}:R[j], tag:i>=0&&r.date!==L.date?` <small class="pend">${md(r.date)}</small>`:''};
+}
+const unfilledNote = d => { const U=d.unfilled||[]; if(!U.length) return '';
+  const R=d.rows, L=R[R.length-1], P=R[R.length-2], sig=U.some(u=>['opt','fut','retail'].includes(u.k));
+  return `<p class="unfilled"><b>${md(L.date)} 尚未填入：${U.map(u=>u.n+(u.same?`（和 ${md(P.date)} 完全相同）`:'')).join('、')}</b>。先顯示最近一天的數字${sig?'；今日訊號與燈號要等填完才準':''}。</p>`; };
 const n2 = v => v==null?'—':fmt(v,2);
 const sgn0 = v => v==null?'—':`<span class="${cls(v)}">${sign(v)}${fmt(v,0)}</span>`;
 const pctTxt = v => v==null?'—':v+'%';
@@ -749,7 +760,8 @@ function renderChips(){
     const R=data.rows, L=R[R.length-1], P=R[R.length-2]||{};
     const MC=(M&&M.credit)||[], ME=(M&&M.etfs)||{};
     const lastStrong=[...R].reverse().find(isStrong);
-    const delta=k=>L[k]!=null&&P[k]!=null?L[k]-P[k]:null;
+    const at=k=>latest(R,k), F=at('fiRel'), X=at('fiSpot'), V=at('vol'), B=at('bp'), Mx=at('mxLong');   // 最新一天還沒填的欄位改看最近有資料的日子
+    const delta=(o,k)=>o.r[k]!=null&&o.p[k]!=null?o.r[k]-o.p[k]:null;
     const kpi=(label,val,sub)=>`<div class="kpi"><span>${label}</span><b class="num">${val}</b><em>${sub}</em></div>`;
     const ranges=[['1M',30],['3M',91],['6M',182],['1Y',365],['3Y',1095],['全部',0]];   // 日曆天
     const back=n=>new Date((dayNumOf(L.date)-n)*864e5).toISOString().slice(0,10);
@@ -772,17 +784,18 @@ function renderChips(){
         <div class="r-ohlc two num">
           <div><span>加權收盤</span><b class="${cls(L.chg)}">${n2(L.idx)}</b></div>
           <div><span>漲跌</span><b class="brk ${cls(L.chg)}"><span class="nw">${sign(L.chg)}${n2(L.chg)}</span><span class="nw">（${sign(L.pct)}${L.pct==null?'—':L.pct.toFixed(2)}%）</span></b></div>
-          <div><span>成交金額</span><b>${n0(L.vol)} 億</b></div>
-          <div><span>外資現貨</span><b class="${cls(L.fiSpot)}">${sign(L.fiSpot)}${n2(L.fiSpot)} 億</b></div>
+          <div><span>成交金額${V.tag}</span><b>${n0(V.r.vol)} 億</b></div>
+          <div><span>外資現貨${X.tag}</span><b class="${cls(X.r.fiSpot)}">${sign(X.r.fiSpot)}${n2(X.r.fiSpot)} 億</b></div>
         </div>
         <div class="sigs"><span class="sigs-h">今日訊號</span>${sigPills(L)}
           ${lastStrong?`<span class="sigs-last">最近一次強烈落底：<b class="num">${lastStrong.date.replace(/-/g,'/')}</b>・<a href="signals.html#strong" style="color:#93C5FD">看訊號回測 →</a></span>`:''}</div>
+        ${unfilledNote(data)}
       </div>
       <div class="card" style="margin-top:12px"><div class="kpis k4">
-        ${kpi('外資期貨未平倉（相對結算日）',sgn0(L.fiRel)+' 口',`較前日 ${sgn0(L.fiDelta)}・總未平倉 ${n0(L.fiOI)}`)}
-        ${kpi('外資 BP 金額',n0(L.bp),`較前日 ${sgn0(delta('bp'))}・BP/SP 增幅比 ${L.bpsp==null?'—':L.bpsp.toFixed(1)+'%'}`)}
-        ${kpi('外資 BC／SC 金額',`${n0(L.bc)}／${n0(L.sc)}`,`BC/SC 增幅比 ${L.bcsc==null?'—':L.bcsc.toFixed(1)+'%'}`)}
-        ${kpi('微台多單／空單',`${n0(L.mxLong)}／${n0(L.mxShort)}`,`多單較前日 ${sgn0(delta('mxLong'))}・空單較前日 ${sgn0(delta('mxShort'))}`)}
+        ${kpi('外資期貨未平倉（相對結算日）'+F.tag,sgn0(F.r.fiRel)+' 口',`較前日 ${sgn0(F.r.fiDelta)}・總未平倉 ${n0(F.r.fiOI)}`)}
+        ${kpi('外資 BP 金額'+B.tag,n0(B.r.bp),`較前日 ${sgn0(delta(B,'bp'))}・BP/SP 增幅比 ${B.r.bpsp==null?'—':B.r.bpsp.toFixed(1)+'%'}`)}
+        ${kpi('外資 BC／SC 金額'+B.tag,`${n0(B.r.bc)}／${n0(B.r.sc)}`,`BC/SC 增幅比 ${B.r.bcsc==null?'—':B.r.bcsc.toFixed(1)+'%'}`)}
+        ${kpi('微台多單／空單'+Mx.tag,`${n0(Mx.r.mxLong)}／${n0(Mx.r.mxShort)}`,`多單較前日 ${sgn0(delta(Mx,'mxLong'))}・空單較前日 ${sgn0(delta(Mx,'mxShort'))}`)}
       </div></div>
 
       <section class="sec">
@@ -1772,6 +1785,7 @@ function renderSignals(){
         <h1>台股籌碼訊號回測</h1>
         <p class="bt-sub">加權指數收盤價，所有天數皆為日曆天，日期由新到舊。訊號觸發後 10 個交易日內不重複計算。資料直接讀取每日籌碼試算表，試算表更新後重新整理即會重算。</p>
         ${end?`<p class="bt-warn">驗算模式：只使用 ${dt(end)} 以前的資料。<a href="signals.html">回到最新資料 →</a></p>`:''}
+        ${end?'':unfilledNote(data)}
         ${warn.length?`<details class="bt-warn"><summary>資料檢查有 ${data.warnings.length} 項提醒</summary><ul>${warn.map(w=>`<li>${w}</li>`).join('')}</ul></details>`:''}
       </div>
       <h2 class="bt-pick-h noterm">選擇要看的訊號 <span>點卡片切換；BP過熱、BC過熱、研發處在卡片下方再選；往下捲時，上方會固定一條切換列</span></h2>
@@ -2241,12 +2255,12 @@ function dashLightTile(id,name,s,L){
   return `<a class="dl${s.on?' on':''}${id==='strong'?' wide':''}" href="signals.html#${id}" style="--sc:${SIG_COLOR[id]||'#3B82F6'}" title="看「${name}」的歷史回測"><b><i class="bt-dot"></i>${name}</b><span>${sub}</span>${extra}</a>`;
 }
 function dashKpis(d,lights){
-  const L=d.rows[d.rows.length-1], hi=D.campaign.high, lo=D.campaign.low, pos=posLev(L), rv=D.reviews[0];
+  const L=d.rows[d.rows.length-1], hi=D.campaign.high, lo=D.campaign.low, pos=posLev(L), rv=D.reviews[0], B=latest(d.rows,'bp'), F=latest(d.rows,'fiRel');
   const k=(t,v,sub,c='')=>`<div class="kpi"><span>${t}</span><b class="num ${c}">${v}</b><em>${sub}</em></div>`;
   return k(`最新收盤（${md(L.date)} ${weekday(L.date)}）`,fmt(L.idx),`${sign(L.chg)}${n2(L.chg)}（${L.pct==null?'—':sign(L.pct)+L.pct.toFixed(2)+'%'}）`,cls(L.chg))
     + k('目前部位（推算）',pos?pos.lev.toFixed(2)+'x':(rv.position||'—'),pos?`${md(pos.P.date)} ${pos.P.txt||`以 ${pos.P.lev} 倍進場`}`:'依最新一篇復盤')
-    + k('外資 BP 金額',yi(L.bp),`BP紅燈門檻 ${yi(lights.redThr)}`,L.bp!=null&&lights.redThr&&L.bp>=lights.redThr?'purple':'')
-    + k('外資期貨（相對結算）',n0(L.fiRel)+' 口',`較前日 ${L.fiDelta==null?'—':sign(L.fiDelta)+fmt(L.fiDelta,0)}`,cls(L.fiRel))
+    + k('外資 BP 金額'+B.tag,yi(B.r.bp),`BP紅燈門檻 ${yi(lights.redThr)}`,B.r.bp!=null&&lights.redThr&&B.r.bp>=lights.redThr?'purple':'')
+    + k('外資期貨（相對結算）'+F.tag,n0(F.r.fiRel)+' 口',`較前日 ${F.r.fiDelta==null?'—':sign(F.r.fiDelta)+fmt(F.r.fiDelta,0)}`,cls(F.r.fiRel))
     + k('距前高',`${((L.idx/hi.value-1)*100).toFixed(1)}%`,`前高 ${fmt(hi.value,0)}（${md(hi.date)}）・波段低點 ${fmt(lo.value,0)}`,cls(L.idx-hi.value))
     + `<a class="kpi kpi-link" href="${reviewUrl(rv)}"><span>最新復盤（${md(rv.date)}）</span><b>${escTxt(rv.title)}</b><em>閱讀本週復盤 →</em></a>`;
 }
@@ -2338,6 +2352,7 @@ function renderDash(){
   S.load().then(d=>{
     const lights=dashLights(d), L=lights.last;
     main.innerHTML=`<p class="dash-warn">儀表板是電腦版設計（視窗寬 1100px 以上）；手機請看<a href="index.html">主頁</a>與<a href="chips.html">每日籌碼</a>。</p>
+      ${unfilledNote(d)}
       <section class="dash-kpis">${dashKpis(d,lights)}</section>
       <section class="dp dp-main" id="dpChart"></section>
       <div class="dp-side">
@@ -2357,10 +2372,18 @@ function renderDash(){
 if(page==='dash') renderDash();
 // 儀表板v2（assets/dash2.js）共用的工具：同一套格式、圖表、燈號判斷，不另外寫一套
 window.MTXUI = { D, fmt, cls, sign, md, ymd, weekday, dayNumOf, timeStr, escTxt, n0, n2, yi, UP, DN, PURPLE, SIG_COLOR,
-  baseChart, syncCharts, chartTheme, noteTag, isStrong, posLev, dashLights, loadMargin, streaks, streakTxt, reviewUrl, actTxt, levTxt, onQuote };
+  baseChart, syncCharts, chartTheme, noteTag, isStrong, posLev, unfilledNote, dashLights, loadMargin, streaks, streakTxt, reviewUrl, actTxt, levTxt, onQuote };
 if(page==='home'){ renderHome(); glossary(document.querySelector('main')); }
 if(page==='review'){ renderReview(document.body.dataset.id); highlightHits($('#main')); glossary($('#main')); }
 if(page==='chips') renderChips();
 if(page==='topics'){ renderTopics(); }
 if(page==='signals') renderSignals();
+/* 切回分頁時試算表有更新：這幾頁直接重新載入，並回到原本的捲動位置；儀表板v2 在 dash2.js 自己重畫。
+   復盤頁內容是當週的紀錄，不重新載入，避免看到一半跳動 */
+if(window.MTXSheet&&['home','chips','signals','dash'].includes(page)){
+  const KEY='mtx-scroll';
+  MTXSheet.watch(()=>{ try{ sessionStorage.setItem(KEY,JSON.stringify({p:location.pathname,y:window.scrollY})); }catch(e){} location.reload(); });
+  let back=null; try{ back=JSON.parse(sessionStorage.getItem(KEY)||'null'); sessionStorage.removeItem(KEY); }catch(e){}
+  if(back&&back.p===location.pathname&&back.y>0) MTXSheet.load().catch(()=>{}).then(()=>setTimeout(()=>window.scrollTo({top:back.y,behavior:'instant'}),400));
+}
 })();
